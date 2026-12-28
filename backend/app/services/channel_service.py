@@ -11,6 +11,7 @@ from app.config import settings
 from app.schemas.audio import ChannelResponse, ChannelVideoItem
 from app.utils.file_manager import format_duration
 from app.utils.validators import validate_and_normalize_channel_input
+from app.utils.ytdlp_opts import apply_common_ydl_opts, format_ydl_error
 
 logger = logging.getLogger(__name__)
 
@@ -93,14 +94,14 @@ class ChannelService:
             if entry and time.time() < entry[0]:
                 return entry[1]
 
-        ydl_opts: dict = {
+        ydl_opts: dict = apply_common_ydl_opts({
             "quiet": True,
             "no_warnings": True,
             "extract_flat": "in_playlist",
             "skip_download": True,
             "socket_timeout": 45,
             "ignoreerrors": True,
-        }
+        })
         if effective_limit is not None:
             # Fetch limit + 1 to detect whether more videos exist beyond the requested cap
             ydl_opts["playlistend"] = effective_limit + 1
@@ -109,11 +110,9 @@ class ChannelService:
             with yt_dlp.YoutubeDL(ydl_opts) as ydl:
                 data = ydl.extract_info(channel_url, download=False)
         except yt_dlp.utils.DownloadError as exc:
-            msg = str(exc).replace("ERROR:", "").strip()
+            msg = format_ydl_error(str(exc))
             logger.warning("yt-dlp channel error for %s: %s", channel_url, msg)
-            raise ChannelExtractionError(
-                f"Could not fetch channel: {msg or 'Channel not found or unavailable.'}"
-            ) from exc
+            raise ChannelExtractionError(f"Could not fetch channel: {msg}") from exc
         except Exception as exc:
             logger.exception("Unexpected channel error for %s", channel_url)
             raise ChannelExtractionError(

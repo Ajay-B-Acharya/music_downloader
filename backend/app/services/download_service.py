@@ -27,6 +27,7 @@ from app.utils.file_manager import (
     safe_delete_file,
 )
 from app.utils.validators import InvalidURLError, extract_youtube_video_id, validate_and_normalize_url
+from app.utils.ytdlp_opts import apply_common_ydl_opts, format_ydl_error
 
 logger = logging.getLogger(__name__)
 
@@ -497,7 +498,7 @@ class DownloadManager:
                     )
 
             ffmpeg_bin = get_ffmpeg_path()
-            ydl_opts = {
+            ydl_opts = apply_common_ydl_opts({
                 "format": "bestaudio/best",
                 "outtmpl": f"{temp_prefix}.%(ext)s",
                 "noplaylist": True,
@@ -507,7 +508,7 @@ class DownloadManager:
                 "socket_timeout": 30,
                 "retries": 3,
                 "fragment_retries": 3,
-            }
+            })
             if ffmpeg_bin:
                 ydl_opts["ffmpeg_location"] = ffmpeg_bin
 
@@ -594,7 +595,7 @@ class DownloadManager:
                 status_message="Cancelled by user",
             )
         except (MetadataExtractionError, ConversionError, yt_dlp.utils.DownloadError) as exc:
-            msg = str(exc).replace("ERROR:", "").strip()
+            msg = format_ydl_error(str(exc))
             logger.warning("Download failed (%s): %s", download_id, msg)
             if output_file:
                 safe_delete_file(output_file)

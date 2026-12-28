@@ -15,6 +15,9 @@ services:
         value: "10800"
       - key: RATE_LIMIT_REQUESTS_PER_MINUTE
         value: "60"
+      # Optional: paste your Netscape-format YouTube cookies.txt content if YouTube asks to sign in on Render IP
+      - key: YTDLP_COOKIES_CONTENT
+        sync: false
       # Optional: paste your Google Drive Service Account JSON to enable direct uploads
       - key: GOOGLE_SERVICE_ACCOUNT_JSON
         sync: false

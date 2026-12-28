@@ -48,6 +48,10 @@ class Settings(BaseSettings):
     FFMPEG_PATH: str = ""
     FFPROBE_PATH: str = ""
 
+    # Optional yt-dlp cookies configuration (user-provided cookies for authenticated sessions)
+    YTDLP_COOKIES_FILE: str = ""
+    YTDLP_COOKIES_CONTENT: str = ""
+
     # Google Drive integration (optional; supports files OR raw JSON env vars for cloud hosting)
     GOOGLE_SERVICE_ACCOUNT_FILE: str = ""
     GOOGLE_SERVICE_ACCOUNT_JSON: str = ""

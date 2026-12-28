@@ -12,6 +12,7 @@ from app.models.track import Track
 from app.schemas.audio import AudioTrackMetadata
 from app.utils.file_manager import format_duration
 from app.utils.validators import validate_and_normalize_url
+from app.utils.ytdlp_opts import apply_common_ydl_opts, format_ydl_error
 
 logger = logging.getLogger(__name__)
 
@@ -91,24 +92,22 @@ class MetadataService:
             if cached:
                 return cached
 
-        ydl_opts = {
+        ydl_opts = apply_common_ydl_opts({
             "quiet": True,
             "no_warnings": True,
             "noplaylist": True,
             "skip_download": True,
             "extract_flat": False,
             "socket_timeout": 20,
-        }
+        })
 
         try:
             with yt_dlp.YoutubeDL(ydl_opts) as ydl:
                 info = ydl.extract_info(normalized_url, download=False)
         except yt_dlp.utils.DownloadError as exc:
-            msg = str(exc).replace("ERROR:", "").strip()
+            msg = format_ydl_error(str(exc))
             logger.warning("yt-dlp metadata error for %s: %s", normalized_url, msg)
-            raise MetadataExtractionError(
-                f"Could not fetch video details: {msg or 'Video may be unavailable or private.'}"
-            ) from exc
+            raise MetadataExtractionError(f"Could not fetch video details: {msg}") from exc
         except Exception as exc:
             logger.exception("Unexpected metadata error for %s", normalized_url)
             raise MetadataExtractionError(
