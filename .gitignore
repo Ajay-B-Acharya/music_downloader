@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+env/
+
+# Runtime data
+backend/storage/*
+!backend/storage/.gitkeep
+backend/temp/*
+!backend/temp/.gitkeep
+backend/data/*
+!backend/data/.gitkeep
+*.db
+*.sqlite3
+
+# Environment
+.env
+.env.local
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/

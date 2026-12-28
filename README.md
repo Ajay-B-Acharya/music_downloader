@@ -1,0 +1,86 @@
+# PulseMP3 — YouTube to MP3 & Audio Converter
+
+A clean, modular web app for extracting, converting, previewing, and downloading audio from YouTube links, modeled after a layered FastAPI audio service architecture.
+
+## Features
+
+- **Paste Link or Search** — Paste any `youtube.com`, `music.youtube.com`, or `youtu.be` URL (or search directly by song name/artist).
+- **Rich Track Preview** — Displays thumbnail, title, artist/channel, duration, and view count before conversion.
+- **Fixed High-Quality Output** — Converts directly to **AAC 256 kbps** (`.aac`) with no extra format clutter.
+- **Real-Time Download Manager** — Background job queue with live progress, speed, ETA, cancellation, retry, duplicate detection, and history statuses (`PENDING`, `DOWNLOADING`, `PROCESSING`, `COMPLETED`, `FAILED`, `CANCELLED`).
+- **Built-In Preview Player** — Sticky HTML5 audio player with range-request seeking, volume control, mute, and one-click file saving.
+- **Safe Storage & Cleanup** — UUID filenames on disk, path-traversal protection, automatic temporary file cleanup, URL validation, and lightweight API rate limiting.
+- **Zero-Setup FFmpeg** — Auto-detects system FFmpeg or uses the bundled binary from `imageio-ffmpeg`.
+
+## Project Structure
+
+```text
+├── backend/
+│   ├── app/
+│   │   ├── main.py                  # FastAPI app, lifespan cleanup, rate limit, static mount
+│   │   ├── config.py                # Env-driven settings (SQLite default, PostgreSQL-ready)
+│   │   ├── api/
+│   │   │   ├── audio.py             # /formats, /metadata, /search, /stream
+│   │   │   └── downloads.py         # /download, /downloads, /status, /file, /cancel, /retry, DELETE
+│   │   ├── services/
+│   │   │   ├── metadata_service.py  # yt-dlp metadata extraction + TTL cache
+│   │   │   ├── search_service.py    # yt-dlp search + TTL cache
+│   │   │   ├── conversion_service.py# FFmpeg conversion + Mutagen tagging/cover art
+│   │   │   └── download_service.py  # Background download queue & status tracking
+│   │   ├── models/                  # SQLAlchemy ORM models (Track, Download)
+│   │   ├── schemas/                 # Pydantic request/response schemas
+│   │   ├── database/connection.py   # Engine & session setup
+│   │   └── utils/                   # FFmpeg discovery, file safety, URL validation
+│   ├── storage/                     # Converted audio files (gitignored)
+│   ├── temp/                        # Temporary downloads (gitignored)
+│   ├── data/                        # SQLite DB (gitignored)
+│   └── requirements.txt
+├── frontend/
+│   ├── index.html
+│   ├── styles.css
+│   └── js/
+│       ├── api.js
+│       ├── player.js
+│       └── app.js
+└── start.bat                        # Windows one-click launch script
+```
+
+## Quick Start (Windows)
+
+### Option 1: One-click
+Double-click [`start.bat`](./start.bat). It creates `.venv`, installs dependencies, opens `http://127.0.0.1:8000`, and starts the server.
+
+### Option 2: Manual
+```powershell
+python -m venv .venv
+.\.venv\Scripts\pip.exe install -r backend\requirements.txt
+cd backend
+..\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+```
+
+Then open **http://127.0.0.1:8000** in your browser.
+
+## REST API Endpoints
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `GET` | `/api/health` | Service & FFmpeg status |
+| `GET` | `/api/audio/formats` | Fixed output spec (`aac`, `256 kbps`) |
+| `GET` | `/api/audio/metadata?url={url}` | Validate URL and fetch track metadata |
+| `GET` | `/api/audio/search?q={query}&limit=8` | Search YouTube for tracks |
+| `POST` | `/api/audio/download` | Start download & conversion job |
+| `GET` | `/api/audio/downloads` | List download history |
+| `GET` | `/api/audio/download/{id}/status` | Live job progress & status |
+| `GET` | `/api/audio/download/{id}/file` | Download converted file as attachment |
+| `GET` | `/api/audio/stream/{id}` | Stream converted audio (supports Range seeking) |
+| `POST` | `/api/audio/download/{id}/cancel` | Cancel an active job |
+| `POST` | `/api/audio/download/{id}/retry` | Retry a failed or cancelled job |
+| `DELETE` | `/api/audio/download/{id}` | Delete job record and stored file |
+
+## PostgreSQL Configuration (Optional)
+
+SQLite is used by default for instant local setup. To switch to PostgreSQL, copy `backend/.env.example` to `backend/.env`, set `DATABASE_URL=postgresql://user:pass@host:5432/dbname`, and install `psycopg2-binary`.
+
+## Notice
+
+Please only download and convert audio that you own or are explicitly authorized to download, in accordance with applicable copyright law and platform terms.

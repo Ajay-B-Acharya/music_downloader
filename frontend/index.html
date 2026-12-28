@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PulseAAC — YouTube to AAC 256 kbps Converter</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="glow glow-1"></div>
+    <div class="glow glow-2"></div>
+  </div>
+
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <a class="brand" href="/" id="brandLink">
+        <span class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <path d="M4 10v4" />
+            <path d="M8 6v12" />
+            <path d="M12 3v18" />
+            <path d="M16 7v10" />
+            <path d="M20 10v4" />
+          </svg>
+        </span>
+        <span class="brand-text">Pulse<span>AAC</span></span>
+      </a>
+
+      <nav class="mode-tabs" role="tablist" aria-label="Converter mode">
+        <button class="mode-tab active" role="tab" aria-selected="true" data-tab="link" id="tabLink">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+            <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+          </svg>
+          Paste Link
+        </button>
+        <button class="mode-tab" role="tab" aria-selected="false" data-tab="search" id="tabSearch">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.3-4.3" />
+          </svg>
+          Search
+        </button>
+      </nav>
+
+      <div class="engine-pill" id="engineStatus" title="Backend & FFmpeg status">
+        <span class="dot"></span>
+        <span id="engineStatusText">Checking…</span>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <section class="hero">
+        <h1>Convert YouTube links to <span>AAC 256 kbps</span></h1>
+        <p class="hero-sub">
+          Extract, preview, and download audio from any YouTube link in crisp fixed AAC 256 kbps format.
+        </p>
+
+        <!-- Paste Link Panel -->
+        <div class="panel" id="panelLink" role="tabpanel">
+          <form class="input-bar" id="urlForm" novalidate>
+            <div class="input-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M22.54 6.42a2.78 2.78 0 0 0-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.46a2.78 2.78 0 0 0-1.94 2A29 29 0 0 0 1 11.75a29 29 0 0 0 .46 5.33A2.78 2.78 0 0 0 3.4 19c1.72.46 8.6.46 8.6.46s6.88 0 8.6-.46a2.78 2.78 0 0 0 1.94-2 29 29 0 0 0 .46-5.25 29 29 0 0 0-.46-5.33z" />
+                <polygon points="9.75 15.02 15.5 11.75 9.75 8.48 9.75 15.02" fill="currentColor" stroke="none" />
+              </svg>
+            </div>
+            <input
+              type="url"
+              id="urlInput"
+              placeholder="Paste a YouTube or YouTube Music link (e.g. https://youtu.be/...)"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <button type="button" class="icon-action" id="clearUrlBtn" title="Clear URL" hidden>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                <path d="M18 6 6 18M6 6l12 12" />
+              </svg>
+            </button>
+            <button type="button" class="btn-secondary btn-compact" id="pasteBtn">Paste</button>
+            <button type="submit" class="btn-primary" id="fetchBtn">
+              <span class="btn-label">Fetch Info</span>
+              <span class="spinner" hidden></span>
+            </button>
+          </form>
+        </div>
+
+        <!-- Search Panel -->
+        <div class="panel" id="panelSearch" role="tabpanel" hidden>
+          <form class="input-bar" id="searchForm" novalidate>
+            <div class="input-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="8" />
+                <path d="m21 21-4.3-4.3" />
+              </svg>
+            </div>
+            <input
+              type="search"
+              id="searchInput"
+              placeholder="Search for a song, artist, or podcast on YouTube…"
+              autocomplete="off"
+            />
+            <button type="submit" class="btn-primary" id="searchBtn">
+              <span class="btn-label">Search</span>
+              <span class="spinner" hidden></span>
+            </button>
+          </form>
+          <div class="search-results" id="searchResults" hidden></div>
+        </div>
+
+        <!-- Error / Alert Banner -->
+        <div class="alert-banner" id="errorBanner" role="alert" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10" />
+            <line x1="12" y1="8" x2="12" y2="12" />
+            <line x1="12" y1="16" x2="12.01" y2="16" />
+          </svg>
+          <span id="errorText"></span>
+          <button type="button" class="icon-action" id="dismissErrorBtn" aria-label="Dismiss error">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- Format Badge Row (shown before preview) -->
+        <div class="quick-formats" id="quickFormatHints">
+          <span>AAC</span>
+          <span class="hint-sep">•</span>
+          <span>256 kbps</span>
+          <span class="hint-sep">•</span>
+          <span>Built-in Preview Player</span>
+        </div>
+      </section>
+
+      <!-- Track Preview & Conversion Card -->
+      <section class="preview-card" id="previewCard" hidden>
+        <div class="preview-media">
+          <img id="previewThumb" src="" alt="Track thumbnail" />
+          <span class="duration-badge" id="previewDuration">0:00</span>
+        </div>
+
+        <div class="preview-body">
+          <div class="preview-header">
+            <div>
+              <h2 id="previewTitle">Track Title</h2>
+              <p class="preview-meta">
+                <span id="previewArtist">Artist</span>
+                <span class="dot-sep" id="previewViewsWrap" hidden>• <span id="previewViews"></span></span>
+              </p>
+            </div>
+            <button type="button" class="icon-action" id="closePreviewBtn" title="Close preview">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <path d="M18 6 6 18M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+
+          <div class="option-group">
+            <label class="option-label">Output Format</label>
+            <div class="fixed-spec">
+              <span class="spec-badge">AAC • 256 kbps</span>
+              <span class="spec-note">Fixed high-efficiency audio output</span>
+            </div>
+            <p class="option-hint">
+              Output cannot exceed the original source stream quality.
+            </p>
+          </div>
+
+          <div class="preview-actions preview-actions-end">
+            <button type="button" class="btn-primary btn-convert" id="convertBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              <span class="btn-label">Convert to AAC (256 kbps)</span>
+              <span class="spinner" hidden></span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Downloads & History Section -->
+      <section class="library-section">
+        <div class="section-header">
+          <div class="section-title">
+            <h2>Downloads &amp; Library</h2>
+            <span class="count-badge" id="downloadCount">0</span>
+          </div>
+
+          <div class="filter-group" role="tablist" aria-label="Filter downloads">
+            <button class="filter-pill active" data-filter="all">All</button>
+            <button class="filter-pill" data-filter="active">Active</button>
+            <button class="filter-pill" data-filter="completed">Completed</button>
+          </div>
+        </div>
+
+        <div class="downloads-list" id="downloadsList">
+          <div class="empty-state" id="emptyState">
+            <div class="empty-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M9 18V5l12-2v13" />
+                <circle cx="6" cy="18" r="3" />
+                <circle cx="18" cy="16" r="3" />
+              </svg>
+            </div>
+            <h3>No audio conversions yet</h3>
+            <p>Paste a YouTube link above or search for a track to get started.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <p>
+        Built with FastAPI, FFmpeg &amp; yt-dlp. Please only download audio you own or have permission to download.
+      </p>
+    </footer>
+  </div>
+
+  <!-- Sticky Audio Player Bar -->
+  <div class="player-bar" id="playerBar" hidden>
+    <div class="player-track">
+      <img id="playerThumb" src="" alt="" />
+      <div class="player-track-info">
+        <div class="player-title" id="playerTitle">Track Title</div>
+        <div class="player-artist" id="playerArtist">Artist</div>
+      </div>
+    </div>
+
+    <div class="player-center">
+      <button type="button" class="player-play-btn" id="playerPlayBtn" aria-label="Play or Pause">
+        <svg id="iconPlay" viewBox="0 0 24 24" fill="currentColor">
+          <polygon points="6 4 20 12 6 20 6 4" />
+        </svg>
+        <svg id="iconPause" viewBox="0 0 24 24" fill="currentColor" hidden>
+          <rect x="6" y="4" width="4" height="16" rx="1" />
+          <rect x="14" y="4" width="4" height="16" rx="1" />
+        </svg>
+      </button>
+
+      <div class="player-timeline">
+        <span class="time-label" id="playerCurrentTime">0:00</span>
+        <input type="range" id="playerSeek" min="0" max="100" value="0" step="0.1" aria-label="Seek" />
+        <span class="time-label" id="playerTotalTime">0:00</span>
+      </div>
+    </div>
+
+    <div class="player-right">
+      <button type="button" class="icon-action" id="playerMuteBtn" aria-label="Mute or unmute">
+        <svg id="iconVolOn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+        </svg>
+        <svg id="iconVolOff" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" hidden>
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+          <line x1="23" y1="9" x2="17" y2="15" />
+          <line x1="17" y1="9" x2="23" y2="15" />
+        </svg>
+      </button>
+      <input type="range" id="playerVolume" class="volume-slider" min="0" max="1" value="0.9" step="0.02" aria-label="Volume" />
+      <a class="icon-action" id="playerDownloadLink" href="#" download title="Save file">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+          <polyline points="7 10 12 15 17 10" />
+          <line x1="12" y1="15" x2="12" y2="3" />
+        </svg>
+      </a>
+      <button type="button" class="icon-action" id="playerCloseBtn" aria-label="Close player">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <path d="M18 6 6 18M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+    <audio id="audioElement" preload="metadata"></audio>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
