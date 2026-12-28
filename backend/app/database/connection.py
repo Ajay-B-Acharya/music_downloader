@@ -40,8 +40,29 @@ class Base(DeclarativeBase):
 
 def init_db() -> None:
     # Ensure models are imported before creating tables
-    from app.models import download, track  # noqa: F401
+    from app.models import download, setting, track  # noqa: F401
     Base.metadata.create_all(bind=engine)
+    _ensure_sqlite_columns()
+
+
+def _ensure_sqlite_columns() -> None:
+    """Safely add new Google Drive columns to existing local SQLite DBs."""
+    if not settings.DATABASE_URL.startswith("sqlite"):
+        return
+    required = {
+        "drive_file_id": "VARCHAR(128)",
+        "drive_web_link": "TEXT",
+        "drive_status": "VARCHAR(32)",
+        "drive_error": "TEXT",
+    }
+    with engine.begin() as conn:
+        rows = conn.exec_driver_sql("PRAGMA table_info(downloads)").fetchall()
+        existing = {row[1] for row in rows}
+        for col_name, col_type in required.items():
+            if col_name not in existing:
+                conn.exec_driver_sql(
+                    f"ALTER TABLE downloads ADD COLUMN {col_name} {col_type}"
+                )
 
 
 def get_db() -> Generator[Session, None, None]:

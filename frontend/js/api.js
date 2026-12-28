@@ -53,4 +53,26 @@ export const api = {
     request(`/api/audio/download/${encodeURIComponent(id)}`, {
       method: "DELETE",
     }),
+  getDriveStatus: () => request("/api/drive/status"),
+  saveDriveFolder: (folder_url, auto_upload) =>
+    request("/api/drive/folder", {
+      method: "POST",
+      body: JSON.stringify({ folder_url, auto_upload }),
+    }),
+  clearDriveFolder: () =>
+    request("/api/drive/folder", {
+      method: "DELETE",
+    }),
+  getDriveAuthUrl: () =>
+    request("/api/drive/auth/url", {
+      method: "POST",
+    }),
+  disconnectDrive: () =>
+    request("/api/drive/auth/disconnect", {
+      method: "POST",
+    }),
+  uploadToDrive: (id) =>
+    request(`/api/drive/upload/${encodeURIComponent(id)}`, {
+      method: "POST",
+    }),
 };

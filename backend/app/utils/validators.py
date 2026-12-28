@@ -81,3 +81,54 @@ def validate_and_normalize_url(raw_url: str) -> str:
         )
 
     return f"https://www.youtube.com/watch?v={video_id}"
+
+
+GOOGLE_DRIVE_HOSTS = {
+    "drive.google.com",
+    "www.drive.google.com",
+}
+
+_GDRIVE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{10,}$")
+
+
+def validate_google_drive_folder_url(raw_url: str) -> tuple[str, str]:
+    """Validate a Google Drive folder link and return (folder_id, normalized_url)."""
+    if not raw_url or not isinstance(raw_url, str):
+        raise InvalidURLError("Please paste a valid Google Drive folder link.")
+
+    url = raw_url.strip()
+    if not url:
+        raise InvalidURLError("Please paste a valid Google Drive folder link.")
+
+    if not re.match(r"^https?://", url, flags=re.IGNORECASE):
+        if re.match(r"^(www\.)?drive\.google\.com/", url, flags=re.IGNORECASE):
+            url = "https://" + url
+        else:
+            raise InvalidURLError(
+                "Please paste a valid Google Drive folder URL (https://drive.google.com/drive/folders/...)."
+            )
+
+    parsed = urlparse(url)
+    host = (parsed.hostname or "").lower()
+    if parsed.scheme.lower() not in ("http", "https") or host not in GOOGLE_DRIVE_HOSTS:
+        raise InvalidURLError(
+            "Link must be from drive.google.com (e.g. https://drive.google.com/drive/folders/...)."
+        )
+
+    folder_id: Optional[str] = None
+    match = re.search(r"/folders/([A-Za-z0-9_-]{10,})", parsed.path)
+    if match:
+        folder_id = match.group(1)
+    else:
+        qs = parse_qs(parsed.query)
+        candidate = qs.get("id", [None])[0]
+        if candidate and _GDRIVE_ID_RE.match(candidate):
+            folder_id = candidate
+
+    if not folder_id:
+        raise InvalidURLError(
+            "Could not find a folder ID in that link. Open the folder in Google Drive and copy its URL."
+        )
+
+    normalized = f"https://drive.google.com/drive/folders/{folder_id}"
+    return folder_id, normalized

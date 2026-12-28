@@ -54,9 +54,13 @@ class DownloadResponse(BaseModel):
     eta: Optional[str] = None
     status_message: Optional[str] = None
     error_message: Optional[str] = None
-    embed_metadata: bool = True
+    embed_metadata: bool = False
     download_url: Optional[str] = None
     stream_url: Optional[str] = None
+    drive_file_id: Optional[str] = None
+    drive_web_link: Optional[str] = None
+    drive_status: Optional[str] = None
+    drive_error: Optional[str] = None
     created_at: datetime
     completed_at: Optional[datetime] = None
 

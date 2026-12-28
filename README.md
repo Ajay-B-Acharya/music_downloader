@@ -7,6 +7,7 @@ A clean, modular web app for extracting, converting, previewing, and downloading
 - **Paste Link or Search** — Paste any `youtube.com`, `music.youtube.com`, or `youtu.be` URL (or search directly by song name/artist).
 - **Rich Track Preview** — Displays thumbnail, title, artist/channel, duration, and view count before conversion.
 - **Fixed High-Quality Output** — Converts directly to **AAC 256 kbps** (`.aac`) with no extra format clutter.
+- **Google Drive Folder Integration** — Paste a Google Drive folder link directly in the UI, optionally enable auto-save, and upload converted songs with one click via Google Drive API v3.
 - **Real-Time Download Manager** — Background job queue with live progress, speed, ETA, cancellation, retry, duplicate detection, and history statuses (`PENDING`, `DOWNLOADING`, `PROCESSING`, `COMPLETED`, `FAILED`, `CANCELLED`).
 - **Built-In Preview Player** — Sticky HTML5 audio player with range-request seeking, volume control, mute, and one-click file saving.
 - **Safe Storage & Cleanup** — UUID filenames on disk, path-traversal protection, automatic temporary file cleanup, URL validation, and lightweight API rate limiting.
@@ -76,6 +77,50 @@ Then open **http://127.0.0.1:8000** in your browser.
 | `POST` | `/api/audio/download/{id}/cancel` | Cancel an active job |
 | `POST` | `/api/audio/download/{id}/retry` | Retry a failed or cancelled job |
 | `DELETE` | `/api/audio/download/{id}` | Delete job record and stored file |
+| `GET` | `/api/drive/status` | Google Drive auth & saved folder status |
+| `POST` | `/api/drive/folder` | Validate and save pasted Google Drive folder link |
+| `DELETE` | `/api/drive/folder` | Clear saved Google Drive folder link |
+| `POST` | `/api/drive/auth/url` | Start Google OAuth sign-in flow |
+| `POST` | `/api/drive/upload/{id}` | Upload a converted `.aac` track to the saved Drive folder |
+
+## Google Drive Setup (Optional)
+
+Because Google Drive requires authorization to upload files, paste your destination folder link in the UI **and** place one of the following in `backend/data/` (both are gitignored):
+
+- **Option A — OAuth 2.0 (Personal Google Drive)**
+  1. In Google Cloud Console, enable the **Google Drive API**.
+  2. Create an **OAuth Client ID** (*Web application*) with authorized redirect URI: `http://127.0.0.1:8000/api/drive/auth/callback`.
+  3. Download the JSON file and save it as `backend/data/client_secret.json`.
+  4. Refresh the app and click **Connect Google**.
+- **Option B — Service Account**
+  1. Enable the **Google Drive API** and create a Service Account JSON key.
+  2. Save it as `backend/data/service_account.json`.
+  3. Share your target Google Drive folder as **Editor** with the service account's email address (shown in the app UI).
+  4. Paste the folder link into the **Save directly to Google Drive** bar.
+
+## Easy Hosting / Deployment
+
+This repo includes ready-to-use configs for **Render**, **Railway**, **Docker**, and any Procfile-based host.
+
+### Option 1: Render (Easiest — Blueprint)
+1. Push this repo to GitHub.
+2. Go to [render.com](https://render.com) → **New** → **Blueprint** → select `music_downloader`.
+3. Render automatically reads [`render.yaml`](./render.yaml), builds the [`Dockerfile`](./Dockerfile) (with FFmpeg pre-installed), and runs health checks at `/api/health`.
+4. *(Optional)* In Render **Environment**, paste your Google Service Account JSON into `GOOGLE_SERVICE_ACCOUNT_JSON` (or OAuth client JSON into `GOOGLE_OAUTH_CREDENTIALS_JSON`) to enable Google Drive uploads without committing any files.
+
+### Option 2: Railway
+1. Go to [railway.app](https://railway.app) → **New Project** → **Deploy from GitHub repo** → pick `music_downloader`.
+2. Railway automatically detects [`railway.json`](./railway.json) and [`Dockerfile`](./Dockerfile).
+3. *(Optional)* Add `GOOGLE_SERVICE_ACCOUNT_JSON` in **Variables** for Google Drive uploads.
+
+### Option 3: Docker (Any VPS / Local)
+```bash
+docker build -t pulseaac .
+docker run -d -p 8000:8000 --name pulseaac pulseaac
+```
+Open **http://localhost:8000**.
+
+> Tip: On free cloud tiers with ephemeral storage, enable **Auto-save finished songs to this Drive folder** so converted `.aac` files are persisted in your Google Drive automatically.
 
 ## PostgreSQL Configuration (Optional)
 

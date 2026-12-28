@@ -190,6 +190,60 @@
         </div>
       </section>
 
+      <!-- Google Drive Destination Card -->
+      <section class="drive-card" id="driveCard">
+        <div class="drive-header">
+          <div class="drive-title-group">
+            <span class="drive-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none">
+                <path d="M8.5 3.5h7l5 8.6-3.5 6.4H7L3.5 12.1 8.5 3.5z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+                <path d="M8.5 3.5 14 13H3.5M15.5 3.5 10 13l3.5 5.5M10 13h10.5" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" opacity="0.7" />
+              </svg>
+            </span>
+            <div>
+              <h3>Save directly to Google Drive</h3>
+              <p class="drive-status-text" id="driveStatusText">Paste a Google Drive folder link to store converted AAC songs.</p>
+            </div>
+          </div>
+
+          <div class="drive-badges">
+            <span class="drive-pill" id="driveStateBadge">Checking…</span>
+            <button type="button" class="btn-secondary btn-compact" id="driveConnectBtn" hidden>Connect Google</button>
+            <button type="button" class="btn-secondary btn-compact" id="driveDisconnectBtn" hidden>Disconnect</button>
+          </div>
+        </div>
+
+        <form class="drive-form" id="driveForm" novalidate>
+          <input
+            type="url"
+            id="driveFolderInput"
+            placeholder="Paste Google Drive folder link (https://drive.google.com/drive/folders/...)"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <button type="button" class="btn-secondary btn-compact" id="drivePasteBtn">Paste</button>
+          <button type="submit" class="btn-primary btn-compact" id="driveSaveBtn">Save Folder</button>
+          <button type="button" class="icon-action danger" id="driveClearBtn" title="Remove saved folder" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
+        </form>
+
+        <div class="drive-footer">
+          <label class="toggle-wrap">
+            <input type="checkbox" id="driveAutoToggle" />
+            <span class="toggle-slider"></span>
+            <span class="toggle-text">Auto-save finished songs to this Drive folder</span>
+          </label>
+          <a class="drive-open-link" id="driveFolderLink" href="#" target="_blank" rel="noopener noreferrer" hidden>
+            Open Drive Folder ↗
+          </a>
+        </div>
+
+        <div class="drive-hint" id="driveHint" hidden></div>
+      </section>
+
       <!-- Downloads & History Section -->
       <section class="library-section">
         <div class="section-header">

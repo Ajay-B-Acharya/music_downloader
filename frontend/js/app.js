@@ -10,6 +10,7 @@ const state = {
   downloads: [],
   filter: "all",
   pollTimer: null,
+  drive: null,
 };
 
 // DOM refs
@@ -46,6 +47,18 @@ const els = {
   downloadsList: document.getElementById("downloadsList"),
   emptyState: document.getElementById("emptyState"),
   toastContainer: document.getElementById("toastContainer"),
+  driveStatusText: document.getElementById("driveStatusText"),
+  driveStateBadge: document.getElementById("driveStateBadge"),
+  driveConnectBtn: document.getElementById("driveConnectBtn"),
+  driveDisconnectBtn: document.getElementById("driveDisconnectBtn"),
+  driveForm: document.getElementById("driveForm"),
+  driveFolderInput: document.getElementById("driveFolderInput"),
+  drivePasteBtn: document.getElementById("drivePasteBtn"),
+  driveSaveBtn: document.getElementById("driveSaveBtn"),
+  driveClearBtn: document.getElementById("driveClearBtn"),
+  driveAutoToggle: document.getElementById("driveAutoToggle"),
+  driveFolderLink: document.getElementById("driveFolderLink"),
+  driveHint: document.getElementById("driveHint"),
 };
 
 const player = new AudioPlayerController(() => renderDownloads());
@@ -234,6 +247,81 @@ async function startConversion() {
   }
 }
 
+function renderDriveStatus(drive) {
+  state.drive = drive;
+  if (!drive) return;
+
+  els.driveStatusText.textContent = drive.message || "";
+  els.driveFolderInput.value = drive.folder_url || "";
+  els.driveAutoToggle.checked = Boolean(drive.auto_upload);
+  els.driveClearBtn.hidden = !drive.folder_url;
+  els.driveFolderLink.hidden = !drive.folder_url;
+  if (drive.folder_url) {
+    els.driveFolderLink.href = drive.folder_url;
+  }
+
+  els.driveStateBadge.classList.remove("ready", "partial");
+  if (drive.ready_to_upload) {
+    els.driveStateBadge.classList.add("ready");
+    els.driveStateBadge.textContent = "Ready";
+  } else if (drive.folder_id || drive.configured) {
+    els.driveStateBadge.classList.add("partial");
+    els.driveStateBadge.textContent = drive.configured ? "Add Folder" : "Setup Needed";
+  } else {
+    els.driveStateBadge.textContent = "Not Linked";
+  }
+
+  els.driveConnectBtn.hidden = drive.auth_mode !== "oauth_needs_login";
+  els.driveDisconnectBtn.hidden = drive.auth_mode !== "oauth_ready";
+
+  if (drive.auth_mode === "service_account" && drive.service_account_email) {
+    els.driveHint.hidden = false;
+    els.driveHint.innerHTML =
+      `Share your target Google Drive folder as <strong>Editor</strong> with <code>${escapeHtml(drive.service_account_email)}</code>.`;
+  } else if (drive.auth_mode === "unconfigured") {
+    els.driveHint.hidden = false;
+    els.driveHint.innerHTML =
+      `To enable direct uploads, drop either <code>client_secret.json</code> (OAuth 2.0) or <code>service_account.json</code> into <code>backend/data/</code> and refresh.`;
+  } else {
+    els.driveHint.hidden = true;
+    els.driveHint.innerHTML = "";
+  }
+}
+
+async function refreshDriveStatus() {
+  try {
+    const drive = await api.getDriveStatus();
+    renderDriveStatus(drive);
+  } catch (err) {
+    console.warn("Failed to load Google Drive status:", err);
+  }
+}
+
+async function saveDriveFolderFromUI() {
+  const url = els.driveFolderInput.value.trim();
+  if (!url) {
+    showError("Paste a Google Drive folder link first.");
+    return;
+  }
+  clearError();
+  els.driveSaveBtn.disabled = true;
+  try {
+    const drive = await api.saveDriveFolder(url, els.driveAutoToggle.checked);
+    renderDriveStatus(drive);
+    renderDownloads();
+    showToast(
+      drive.ready_to_upload
+        ? "Google Drive folder saved & ready!"
+        : "Google Drive folder link saved.",
+      "success"
+    );
+  } catch (err) {
+    showError(err.message || "Invalid Google Drive folder link.");
+  } finally {
+    els.driveSaveBtn.disabled = false;
+  }
+}
+
 function upsertDownloadLocal(job) {
   const idx = state.downloads.findIndex((d) => d.id === job.id);
   if (idx >= 0) {
@@ -317,6 +405,8 @@ function renderDownloads() {
           </div>`;
       } else if (isFailed && item.error_message) {
         bodyExtra = `<div class="dl-error">${escapeHtml(item.error_message)}</div>`;
+      } else if (isCompleted && item.drive_status === "FAILED" && item.drive_error) {
+        bodyExtra = `<div class="dl-error">Drive upload failed: ${escapeHtml(item.drive_error)}</div>`;
       }
 
       let actions = "";
@@ -326,7 +416,26 @@ function renderDownloads() {
             Cancel
           </button>`;
       } else if (isCompleted) {
+        let driveAction = "";
+        if (item.drive_status === "UPLOADED" && item.drive_web_link) {
+          driveAction = `
+            <a class="btn-drive-row uploaded" href="${escapeHtml(item.drive_web_link)}" target="_blank" rel="noopener noreferrer" title="Open in Google Drive">
+              In Drive ↗
+            </a>`;
+        } else if (item.drive_status === "UPLOADING") {
+          driveAction = `
+            <button type="button" class="btn-drive-row" disabled>
+              Uploading…
+            </button>`;
+        } else if (state.drive && state.drive.folder_id) {
+          driveAction = `
+            <button type="button" class="btn-drive-row" data-action="drive-upload" data-id="${escapeHtml(item.id)}" title="${escapeHtml(item.drive_error || "Save this song to your Google Drive folder")}">
+              ${item.drive_status === "FAILED" ? "Retry Drive" : "Save to Drive"}
+            </button>`;
+        }
+
         actions = `
+          ${driveAction}
           <button type="button" class="btn-play-row" data-action="play" data-id="${escapeHtml(item.id)}">
             <svg viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
             ${isPlaying ? "Playing" : "Preview"}
@@ -393,6 +502,18 @@ function renderDownloads() {
 
       if (action === "play" && item) {
         player.playTrack(item);
+      } else if (action === "drive-upload") {
+        btn.disabled = true;
+        btn.textContent = "Uploading…";
+        try {
+          const updated = await api.uploadToDrive(id);
+          upsertDownloadLocal(updated);
+          renderDownloads();
+          showToast("Saved to Google Drive!", "success");
+        } catch (err) {
+          showToast(err.message || "Google Drive upload failed", "error");
+          refreshDownloads();
+        }
       } else if (action === "cancel") {
         try {
           await api.cancelDownload(id);
@@ -480,6 +601,70 @@ els.dismissErrorBtn.addEventListener("click", clearError);
 els.closePreviewBtn.addEventListener("click", hidePreview);
 els.convertBtn.addEventListener("click", startConversion);
 
+// Google Drive controls
+els.drivePasteBtn.addEventListener("click", async () => {
+  try {
+    const text = await navigator.clipboard.readText();
+    if (text) {
+      els.driveFolderInput.value = text.trim();
+      saveDriveFolderFromUI();
+    }
+  } catch {
+    els.driveFolderInput.focus();
+    showToast("Press Ctrl+V to paste your Drive folder link", "info");
+  }
+});
+
+els.driveFolderInput.addEventListener("paste", () => {
+  setTimeout(() => {
+    const val = els.driveFolderInput.value.trim();
+    if (/drive\.google\.com\//i.test(val)) {
+      saveDriveFolderFromUI();
+    }
+  }, 30);
+});
+
+els.driveForm.addEventListener("submit", (e) => {
+  e.preventDefault();
+  saveDriveFolderFromUI();
+});
+
+els.driveAutoToggle.addEventListener("change", () => {
+  if (state.drive && state.drive.folder_url) {
+    saveDriveFolderFromUI();
+  }
+});
+
+els.driveClearBtn.addEventListener("click", async () => {
+  try {
+    const drive = await api.clearDriveFolder();
+    renderDriveStatus(drive);
+    renderDownloads();
+    showToast("Google Drive folder removed", "info");
+  } catch (err) {
+    showToast(err.message, "error");
+  }
+});
+
+els.driveConnectBtn.addEventListener("click", async () => {
+  try {
+    const { auth_url } = await api.getDriveAuthUrl();
+    window.location.href = auth_url;
+  } catch (err) {
+    showError(err.message || "Could not start Google sign-in.");
+  }
+});
+
+els.driveDisconnectBtn.addEventListener("click", async () => {
+  try {
+    await api.disconnectDrive();
+    await refreshDriveStatus();
+    showToast("Google account disconnected", "info");
+  } catch (err) {
+    showToast(err.message, "error");
+  }
+});
+
 document.querySelectorAll(".filter-pill").forEach((pill) => {
   pill.addEventListener("click", () => {
     document.querySelectorAll(".filter-pill").forEach((p) => p.classList.remove("active"));
@@ -505,7 +690,16 @@ async function init() {
     els.engineStatusText.textContent = "Offline";
   }
 
-  await refreshDownloads();
+  const params = new URLSearchParams(window.location.search);
+  if (params.get("drive") === "connected") {
+    showToast("Google Drive connected!", "success");
+    window.history.replaceState({}, "", "/");
+  } else if (params.get("drive") === "error") {
+    showError("Google Drive authorization was cancelled or failed.");
+    window.history.replaceState({}, "", "/");
+  }
+
+  await Promise.all([refreshDriveStatus(), refreshDownloads()]);
 }
 
 init();

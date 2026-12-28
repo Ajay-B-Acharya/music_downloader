@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: pulseaac-music-downloader
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: MAX_CONCURRENT_DOWNLOADS
+        value: "2"
+      - key: MAX_DURATION_SECONDS
+        value: "10800"
+      - key: RATE_LIMIT_REQUESTS_PER_MINUTE
+        value: "60"
+      # Optional: paste your Google Drive Service Account JSON to enable direct uploads
+      - key: GOOGLE_SERVICE_ACCOUNT_JSON
+        sync: false
+      # Optional: paste your Google OAuth client JSON instead of a service account
+      - key: GOOGLE_OAUTH_CREDENTIALS_JSON
+        sync: false
+      # Optional: override OAuth callback URL (auto-detected from request host if unset)
+      - key: GOOGLE_OAUTH_REDIRECT_URI
+        sync: false

@@ -11,6 +11,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.api.audio import router as audio_router
 from app.api.downloads import router as downloads_router
+from app.api.drive import router as drive_router
 from app.config import settings
 from app.database.connection import init_db
 from app.services.download_service import download_manager
@@ -89,6 +90,7 @@ def health_check():
 
 app.include_router(audio_router)
 app.include_router(downloads_router)
+app.include_router(drive_router)
 
 # Serve frontend static assets from the same origin
 if settings.FRONTEND_DIR.exists():

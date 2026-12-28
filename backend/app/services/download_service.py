@@ -75,6 +75,10 @@ def serialize_download(record: Download) -> DownloadResponse:
         embed_metadata=record.embed_metadata,
         download_url=f"/api/audio/download/{record.id}/file" if has_file else None,
         stream_url=f"/api/audio/stream/{record.id}" if has_file else None,
+        drive_file_id=record.drive_file_id,
+        drive_web_link=record.drive_web_link,
+        drive_status=record.drive_status,
+        drive_error=record.drive_error,
         created_at=record.created_at,
         completed_at=record.completed_at,
     )
@@ -482,6 +486,11 @@ class DownloadManager:
                 completed_at=datetime.now(timezone.utc),
             )
             logger.info("Completed download %s -> %s (%d bytes)", download_id, final_display_name, file_size)
+
+            # Optional auto-upload to Google Drive when configured and enabled
+            from app.services.drive_service import drive_service
+
+            drive_service.maybe_auto_upload(download_id)
 
         except _DownloadCancelled:
             logger.info("Download cancelled: %s", download_id)

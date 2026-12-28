@@ -41,7 +41,11 @@ class Download(Base):
     eta: Mapped[str | None] = mapped_column(String(64), nullable=True)
     status_message: Mapped[str | None] = mapped_column(String(500), nullable=True)
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
-    embed_metadata: Mapped[bool] = mapped_column(default=True, nullable=False)
+    embed_metadata: Mapped[bool] = mapped_column(default=False, nullable=False)
+    drive_file_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    drive_web_link: Mapped[str | None] = mapped_column(Text, nullable=True)
+    drive_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    drive_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, nullable=False, index=True
     )

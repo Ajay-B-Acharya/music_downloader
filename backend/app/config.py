@@ -48,6 +48,14 @@ class Settings(BaseSettings):
     FFMPEG_PATH: str = ""
     FFPROBE_PATH: str = ""
 
+    # Google Drive integration (optional; supports files OR raw JSON env vars for cloud hosting)
+    GOOGLE_SERVICE_ACCOUNT_FILE: str = ""
+    GOOGLE_SERVICE_ACCOUNT_JSON: str = ""
+    GOOGLE_OAUTH_CREDENTIALS_FILE: str = ""
+    GOOGLE_OAUTH_CREDENTIALS_JSON: str = ""
+    GOOGLE_OAUTH_TOKEN_FILE: Path = BASE_DIR / "data" / "gdrive_token.json"
+    GOOGLE_OAUTH_REDIRECT_URI: str = ""
+
     def ensure_directories(self) -> None:
         self.STORAGE_DIR.mkdir(parents=True, exist_ok=True)
         self.TEMP_DIR.mkdir(parents=True, exist_ok=True)
