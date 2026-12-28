@@ -85,7 +85,7 @@ class BatchDownloadTrackItem(BaseModel):
 
 
 class BatchDownloadRequest(BaseModel):
-    tracks: List[BatchDownloadTrackItem] = Field(..., min_length=1, max_length=200)
+    tracks: List[BatchDownloadTrackItem] = Field(..., min_length=1)
     file_format: str = Field(default=settings.DEFAULT_FORMAT)
     bitrate: int = Field(default=settings.DEFAULT_BITRATE)
 

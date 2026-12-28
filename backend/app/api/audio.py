@@ -1,3 +1,5 @@
+from typing import Optional
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
@@ -60,7 +62,7 @@ def search_audio(
 @router.get("/channel", response_model=ChannelResponse)
 def get_channel_songs(
     q: str = Query(..., min_length=2, max_length=512, description="YouTube channel URL, @handle, or unique name"),
-    limit: int = Query(default=100, ge=1, le=300),
+    limit: Optional[int] = Query(default=None, ge=1, description="Optional cap; omit to fetch all videos"),
 ) -> ChannelResponse:
     try:
         return channel_service.fetch_channel(q, limit=limit)
@@ -68,6 +70,25 @@ def get_channel_songs(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except ChannelExtractionError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post("/channel/start")
+def start_channel_fetch(
+    q: str = Query(..., min_length=2, max_length=512, description="YouTube channel URL, @handle, or unique name"),
+    limit: Optional[int] = Query(default=None, ge=1, description="Optional cap; omit to fetch all videos"),
+):
+    try:
+        return channel_service.start_fetch_job(q, limit=limit)
+    except InvalidURLError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/channel/job/{job_id}")
+def get_channel_fetch_job(job_id: str):
+    job = channel_service.get_fetch_job(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Channel fetch job not found.")
+    return job
 
 
 @router.get("/stream/{download_id}")

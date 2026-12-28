@@ -1,7 +1,9 @@
 import logging
 import threading
 import time
-from typing import Dict, List, Optional, Tuple
+import uuid
+from concurrent.futures import ThreadPoolExecutor
+from typing import Any, Dict, List, Optional, Tuple
 
 import yt_dlp
 
@@ -22,28 +24,86 @@ class ChannelExtractionError(RuntimeError):
 class ChannelService:
     def __init__(self) -> None:
         self._cache: Dict[str, Tuple[float, ChannelResponse]] = {}
+        self._jobs: Dict[str, Dict[str, Any]] = {}
+        self._executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="channel-fetch")
         self._lock = threading.Lock()
 
-    def fetch_channel(self, raw_input: str, limit: int = 100) -> ChannelResponse:
+    def _prune_old_jobs(self) -> None:
+        cutoff = time.time() - 900  # Keep job results for 15 minutes
+        stale = [jid for jid, job in self._jobs.items() if job.get("updated_at", 0) < cutoff]
+        for jid in stale:
+            self._jobs.pop(jid, None)
+
+    def start_fetch_job(self, raw_input: str, limit: Optional[int] = None) -> Dict[str, Any]:
+        # Validate immediately so bad inputs fail with 400 right away
+        normalized_url = validate_and_normalize_channel_input(raw_input)
+        job_id = str(uuid.uuid4())
+        now = time.time()
+        record: Dict[str, Any] = {
+            "job_id": job_id,
+            "status": "FETCHING",
+            "channel_url": normalized_url.removesuffix("/videos"),
+            "started_at": now,
+            "updated_at": now,
+            "elapsed_seconds": 0,
+            "result": None,
+            "error": None,
+        }
+        with self._lock:
+            self._prune_old_jobs()
+            self._jobs[job_id] = record
+
+        def _worker() -> None:
+            try:
+                res = self.fetch_channel(normalized_url, limit=limit)
+                with self._lock:
+                    if job_id in self._jobs:
+                        self._jobs[job_id]["status"] = "COMPLETED"
+                        self._jobs[job_id]["result"] = res.model_dump()
+                        self._jobs[job_id]["updated_at"] = time.time()
+                        self._jobs[job_id]["elapsed_seconds"] = int(time.time() - now)
+            except Exception as exc:
+                with self._lock:
+                    if job_id in self._jobs:
+                        self._jobs[job_id]["status"] = "FAILED"
+                        self._jobs[job_id]["error"] = str(exc) or "Could not fetch channel."
+                        self._jobs[job_id]["updated_at"] = time.time()
+                        self._jobs[job_id]["elapsed_seconds"] = int(time.time() - now)
+
+        self._executor.submit(_worker)
+        return dict(record)
+
+    def get_fetch_job(self, job_id: str) -> Optional[Dict[str, Any]]:
+        with self._lock:
+            job = self._jobs.get(job_id)
+            if not job:
+                return None
+            out = dict(job)
+            if out["status"] == "FETCHING":
+                out["elapsed_seconds"] = int(time.time() - out["started_at"])
+            return out
+
+    def fetch_channel(self, raw_input: str, limit: Optional[int] = None) -> ChannelResponse:
         channel_url = validate_and_normalize_channel_input(raw_input)
-        limit = max(1, min(limit, 300))
-        cache_key = f"{limit}:{channel_url.lower()}"
+        effective_limit = max(1, limit) if limit is not None else None
+        cache_key = f"{effective_limit or 'all'}:{channel_url.lower()}"
 
         with self._lock:
             entry = self._cache.get(cache_key)
             if entry and time.time() < entry[0]:
                 return entry[1]
 
-        # Fetch limit + 1 to detect whether more videos exist beyond the cap
-        ydl_opts = {
+        ydl_opts: dict = {
             "quiet": True,
             "no_warnings": True,
             "extract_flat": "in_playlist",
             "skip_download": True,
-            "playlistend": limit + 1,
-            "socket_timeout": 25,
+            "socket_timeout": 45,
             "ignoreerrors": True,
         }
+        if effective_limit is not None:
+            # Fetch limit + 1 to detect whether more videos exist beyond the requested cap
+            ydl_opts["playlistend"] = effective_limit + 1
 
         try:
             with yt_dlp.YoutubeDL(ydl_opts) as ydl:
@@ -130,9 +190,9 @@ class ChannelService:
                 "No public videos were found on this channel."
             )
 
-        truncated = len(videos) > limit
-        if truncated:
-            videos = videos[:limit]
+        truncated = effective_limit is not None and len(videos) > effective_limit
+        if truncated and effective_limit is not None:
+            videos = videos[:effective_limit]
 
         result = ChannelResponse(
             channel_name=str(channel_name).strip(),
@@ -141,7 +201,7 @@ class ChannelService:
             thumbnail=channel_thumb or (videos[0].thumbnail if videos else None),
             video_count=len(videos),
             truncated=truncated,
-            limit=limit,
+            limit=effective_limit,
             videos=videos,
         )
 

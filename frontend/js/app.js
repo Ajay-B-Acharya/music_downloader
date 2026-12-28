@@ -251,8 +251,23 @@ async function fetchChannelSongs(rawInput) {
   }
   clearError();
   setButtonLoading(els.channelFetchBtn, true);
+  const labelEl = els.channelFetchBtn.querySelector(".btn-label");
+  if (labelEl) labelEl.textContent = "Fetching all…";
   try {
-    const channel = await api.getChannel(cleaned, 100);
+    // Background job + polling avoids HTTP timeouts on large channels (500–2000+ songs)
+    const started = await api.startChannelFetch(cleaned);
+    let channel = null;
+    while (!channel) {
+      await new Promise((r) => setTimeout(r, 1200));
+      const job = await api.getChannelJob(started.job_id);
+      if (job.status === "COMPLETED" && job.result) {
+        channel = job.result;
+      } else if (job.status === "FAILED") {
+        throw new Error(job.error || "Could not load channel videos.");
+      } else if (labelEl) {
+        labelEl.textContent = `Fetching… ${job.elapsed_seconds || 0}s`;
+      }
+    }
     state.channel = channel;
     state.channelFilter = "";
     els.channelFilterInput.value = "";
@@ -379,29 +394,44 @@ async function downloadAllChannelSongs() {
   clearError();
   setButtonLoading(els.downloadAllBtn, true);
   try {
-    const res = await api.startBatchDownload({
-      tracks: targets.map((item) => ({
-        url: item.source_url,
-        source_id: item.id,
-        title: item.title,
-        artist: item.artist,
-        thumbnail: item.thumbnail,
-        duration: item.duration || 0,
-      })),
-      file_format: OUTPUT_FORMAT,
-      bitrate: OUTPUT_BITRATE,
-    });
-    for (const item of targets) state.queuedChannelIds.add(item.id);
-    for (const job of res.items || []) upsertDownloadLocal(job);
+    const CHUNK_SIZE = 200;
+    let totalQueued = 0;
+    let totalSkipped = 0;
+    let totalFailed = 0;
+
+    for (let i = 0; i < targets.length; i += CHUNK_SIZE) {
+      const slice = targets.slice(i, i + CHUNK_SIZE);
+      if (targets.length > CHUNK_SIZE) {
+        els.downloadAllLabel.textContent = `Queueing ${Math.min(i + slice.length, targets.length)}/${targets.length}…`;
+      }
+      const res = await api.startBatchDownload({
+        tracks: slice.map((item) => ({
+          url: item.source_url,
+          source_id: item.id,
+          title: item.title,
+          artist: item.artist,
+          thumbnail: item.thumbnail,
+          duration: item.duration || 0,
+        })),
+        file_format: OUTPUT_FORMAT,
+        bitrate: OUTPUT_BITRATE,
+      });
+      totalQueued += res.queued || 0;
+      totalSkipped += res.skipped_duplicates || 0;
+      totalFailed += res.failed || 0;
+      for (const item of slice) state.queuedChannelIds.add(item.id);
+      for (const job of res.items || []) upsertDownloadLocal(job);
+    }
+
     renderChannelVideos();
     renderDownloads();
     ensurePolling();
 
     const parts = [];
-    if (res.queued) parts.push(`${res.queued} queued`);
-    if (res.skipped_duplicates) parts.push(`${res.skipped_duplicates} already in library`);
-    if (res.failed) parts.push(`${res.failed} failed`);
-    showToast(`Channel batch: ${parts.join(", ") || "done"}`, res.queued ? "success" : "info");
+    if (totalQueued) parts.push(`${totalQueued} queued`);
+    if (totalSkipped) parts.push(`${totalSkipped} already in library`);
+    if (totalFailed) parts.push(`${totalFailed} failed`);
+    showToast(`Channel batch: ${parts.join(", ") || "done"}`, totalQueued ? "success" : "info");
     document.querySelector(".library-section").scrollIntoView({ behavior: "smooth", block: "nearest" });
   } catch (err) {
     showError(err.message || "Could not queue channel downloads.");

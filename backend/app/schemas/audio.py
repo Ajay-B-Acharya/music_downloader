@@ -73,5 +73,5 @@ class ChannelResponse(BaseModel):
     thumbnail: Optional[str] = None
     video_count: int
     truncated: bool = False
-    limit: int = 100
+    limit: Optional[int] = None
     videos: List[ChannelVideoItem]

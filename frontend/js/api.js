@@ -32,8 +32,20 @@ export const api = {
     request(`/api/audio/metadata?url=${encodeURIComponent(url)}`),
   search: (query, limit = 8) =>
     request(`/api/audio/search?q=${encodeURIComponent(query)}&limit=${limit}`),
-  getChannel: (input, limit = 100) =>
-    request(`/api/audio/channel?q=${encodeURIComponent(input)}&limit=${limit}`),
+  getChannel: (input, limit = null) => {
+    const params = new URLSearchParams({ q: input });
+    if (limit !== null && limit !== undefined) params.set("limit", String(limit));
+    return request(`/api/audio/channel?${params.toString()}`);
+  },
+  startChannelFetch: (input, limit = null) => {
+    const params = new URLSearchParams({ q: input });
+    if (limit !== null && limit !== undefined) params.set("limit", String(limit));
+    return request(`/api/audio/channel/start?${params.toString()}`, {
+      method: "POST",
+    });
+  },
+  getChannelJob: (jobId) =>
+    request(`/api/audio/channel/job/${encodeURIComponent(jobId)}`),
   startDownload: (payload) =>
     request("/api/audio/download", {
       method: "POST",

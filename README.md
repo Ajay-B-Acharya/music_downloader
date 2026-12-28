@@ -69,7 +69,7 @@ Then open **http://127.0.0.1:8000** in your browser.
 | `GET` | `/api/audio/formats` | Fixed output spec (`aac`, `256 kbps`) |
 | `GET` | `/api/audio/metadata?url={url}` | Validate URL and fetch track metadata |
 | `GET` | `/api/audio/search?q={query}&limit=8` | Search YouTube for tracks |
-| `GET` | `/api/audio/channel?q={url_or_handle}&limit=100` | Fetch songs from a YouTube channel link or `@handle` |
+| `GET` | `/api/audio/channel?q={url_or_handle}` | Fetch all songs from a YouTube channel link or `@handle` |
 | `POST` | `/api/audio/download` | Start download & conversion job |
 | `POST` | `/api/audio/download/batch` | Queue multiple tracks (e.g. entire channel) immediately |
 | `GET` | `/api/audio/downloads` | List download history |
