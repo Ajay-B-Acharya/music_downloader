@@ -13,7 +13,7 @@ from app.models.track import Track
 from app.schemas.audio import AudioTrackMetadata
 from app.utils.file_manager import format_duration
 from app.utils.validators import validate_and_normalize_url
-from app.utils.ytdlp_opts import apply_common_ydl_opts, format_ydl_error
+from app.utils.ytdlp_opts import format_ydl_error, run_with_ytdlp_fallback
 
 logger = logging.getLogger(__name__)
 
@@ -111,18 +111,21 @@ class MetadataService:
             if cached:
                 return cached
 
-        ydl_opts = apply_common_ydl_opts({
+        base_opts = {
             "quiet": True,
             "no_warnings": True,
             "noplaylist": True,
             "skip_download": True,
             "extract_flat": False,
             "socket_timeout": 20,
-        })
+        }
 
         try:
-            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                info = ydl.extract_info(normalized_url, download=False)
+            def _extract(opts: Dict[str, Any]) -> Any:
+                with yt_dlp.YoutubeDL(opts) as ydl:
+                    return ydl.extract_info(normalized_url, download=False)
+
+            info = run_with_ytdlp_fallback(base_opts, _extract, label="metadata")
         except yt_dlp.utils.DownloadError as exc:
             msg = format_ydl_error(str(exc))
             logger.warning("yt-dlp metadata error for %s: %s", normalized_url, msg)

@@ -11,7 +11,7 @@ from app.config import settings
 from app.schemas.audio import ChannelResponse, ChannelVideoItem
 from app.utils.file_manager import format_duration
 from app.utils.validators import validate_and_normalize_channel_input
-from app.utils.ytdlp_opts import apply_common_ydl_opts, format_ydl_error
+from app.utils.ytdlp_opts import apply_common_ydl_opts, format_ydl_error, temporary_cookies_file
 
 logger = logging.getLogger(__name__)
 
@@ -94,21 +94,23 @@ class ChannelService:
             if entry and time.time() < entry[0]:
                 return entry[1]
 
-        ydl_opts: dict = apply_common_ydl_opts({
+        ydl_opts: dict = {
             "quiet": True,
             "no_warnings": True,
             "extract_flat": "in_playlist",
             "skip_download": True,
             "socket_timeout": 45,
             "ignoreerrors": True,
-        })
+        }
         if effective_limit is not None:
             # Fetch limit + 1 to detect whether more videos exist beyond the requested cap
             ydl_opts["playlistend"] = effective_limit + 1
 
         try:
-            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                data = ydl.extract_info(channel_url, download=False)
+            with temporary_cookies_file() as cookie_path:
+                apply_common_ydl_opts(ydl_opts, cookies_file=cookie_path)
+                with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                    data = ydl.extract_info(channel_url, download=False)
         except yt_dlp.utils.DownloadError as exc:
             msg = format_ydl_error(str(exc))
             logger.warning("yt-dlp channel error for %s: %s", channel_url, msg)

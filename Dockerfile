@@ -11,6 +11,9 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends ffmpeg \
     && rm -rf /var/lib/apt/lists/*
 
+# Install Deno JS runtime required by yt-dlp for YouTube JS challenge solving
+COPY --from=denoland/deno:bin /deno /usr/local/bin/deno
+
 WORKDIR /app
 
 # Install Python dependencies first for better layer caching

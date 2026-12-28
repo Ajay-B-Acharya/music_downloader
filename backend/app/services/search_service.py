@@ -8,7 +8,7 @@ import yt_dlp
 from app.config import settings
 from app.schemas.audio import SearchResultItem
 from app.utils.file_manager import format_duration
-from app.utils.ytdlp_opts import apply_common_ydl_opts, format_ydl_error
+from app.utils.ytdlp_opts import apply_common_ydl_opts, format_ydl_error, temporary_cookies_file
 
 logger = logging.getLogger(__name__)
 
@@ -30,17 +30,19 @@ class SearchService:
             if entry and time.time() < entry[0]:
                 return list(entry[1])
 
-        ydl_opts = apply_common_ydl_opts({
+        ydl_opts = {
             "quiet": True,
             "no_warnings": True,
             "extract_flat": True,
             "skip_download": True,
             "socket_timeout": 15,
-        })
+        }
 
         try:
-            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                data = ydl.extract_info(f"ytsearch{limit}:{cleaned}", download=False)
+            with temporary_cookies_file() as cookie_path:
+                apply_common_ydl_opts(ydl_opts, cookies_file=cookie_path)
+                with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                    data = ydl.extract_info(f"ytsearch{limit}:{cleaned}", download=False)
         except Exception as exc:
             logger.warning("YouTube search failed for '%s': %s", cleaned, exc)
             raise RuntimeError(format_ydl_error(str(exc))) from exc

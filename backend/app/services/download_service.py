@@ -28,7 +28,7 @@ from app.utils.file_manager import (
     safe_delete_file,
 )
 from app.utils.validators import InvalidURLError, extract_youtube_video_id, validate_and_normalize_url
-from app.utils.ytdlp_opts import apply_common_ydl_opts, format_ydl_error
+from app.utils.ytdlp_opts import format_ydl_error, run_with_ytdlp_fallback
 
 logger = logging.getLogger(__name__)
 
@@ -551,7 +551,7 @@ class DownloadManager:
                     )
 
             ffmpeg_bin = get_ffmpeg_path()
-            ydl_opts = apply_common_ydl_opts({
+            base_opts = {
                 "format": "bestaudio/best",
                 "outtmpl": f"{temp_prefix}.%(ext)s",
                 "noplaylist": True,
@@ -561,12 +561,15 @@ class DownloadManager:
                 "socket_timeout": 30,
                 "retries": 3,
                 "fragment_retries": 3,
-            })
+            }
             if ffmpeg_bin:
-                ydl_opts["ffmpeg_location"] = ffmpeg_bin
+                base_opts["ffmpeg_location"] = ffmpeg_bin
 
-            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                ydl.download([source_url])
+            def _download(opts: dict) -> None:
+                with yt_dlp.YoutubeDL(opts) as ydl:
+                    ydl.download([source_url])
+
+            run_with_ytdlp_fallback(base_opts, _download, label=f"download:{download_id[:8]}")
 
             if self._is_cancelled(download_id):
                 raise _DownloadCancelled()
