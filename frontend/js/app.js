@@ -130,6 +130,18 @@ function isLikelyYouTubeUrl(value) {
   return /(youtube\.com|youtu\.be|music\.youtube\.com)\//i.test(value || "");
 }
 
+function isLikelySingleVideoUrl(value) {
+  return /(youtu\.be\/|youtube\.com\/(watch\?|shorts\/|embed\/|live\/|v\/))/i.test(value || "");
+}
+
+function isLikelyChannelInput(value) {
+  const v = (value || "").trim();
+  if (!v) return false;
+  if (/youtube\.com\/(@|channel\/|c\/|user\/)/i.test(v)) return true;
+  if (/^@[A-Za-z0-9._-]{2,100}$/.test(v)) return true;
+  return false;
+}
+
 // Mode switching
 function switchTab(mode) {
   const isLink = mode === "link";
@@ -174,6 +186,14 @@ async function fetchMetadata(url) {
   const trimmed = (url || "").trim();
   if (!trimmed) {
     showError("Please paste a YouTube video link first.");
+    return;
+  }
+  // If user pastes a channel URL or @handle into the Paste Link tab, seamlessly switch to Channel tab
+  if (isLikelyChannelInput(trimmed)) {
+    switchTab("channel");
+    els.channelInput.value = trimmed;
+    showToast("Channel detected — fetching all songs…", "info");
+    fetchChannelSongs(trimmed);
     return;
   }
   clearError();
@@ -247,6 +267,15 @@ async function fetchChannelSongs(rawInput) {
   const cleaned = (rawInput || "").trim();
   if (!cleaned) {
     showError("Paste a YouTube channel link or @handle.");
+    return;
+  }
+  // If user pastes a single video URL into the Channel tab, seamlessly switch to Paste Link tab
+  if (isLikelySingleVideoUrl(cleaned)) {
+    switchTab("link");
+    els.urlInput.value = cleaned;
+    els.clearUrlBtn.hidden = false;
+    showToast("Single video detected — loading track preview…", "info");
+    fetchMetadata(cleaned);
     return;
   }
   clearError();
