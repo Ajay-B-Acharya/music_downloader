@@ -52,3 +52,26 @@ class FormatsResponse(BaseModel):
     bitrates: List[int]
     default_format: str
     default_bitrate: int
+
+
+class ChannelVideoItem(BaseModel):
+    id: str
+    title: str
+    artist: str
+    thumbnail: Optional[str] = None
+    duration: int = 0
+    duration_formatted: str = "0:00"
+    source: str = "youtube"
+    source_url: str
+    view_count: Optional[int] = None
+
+
+class ChannelResponse(BaseModel):
+    channel_name: str
+    channel_handle: Optional[str] = None
+    channel_url: str
+    thumbnail: Optional[str] = None
+    video_count: int
+    truncated: bool = False
+    limit: int = 100
+    videos: List[ChannelVideoItem]

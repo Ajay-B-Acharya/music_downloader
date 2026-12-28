@@ -26,7 +26,7 @@ from app.utils.file_manager import (
     resolve_storage_path,
     safe_delete_file,
 )
-from app.utils.validators import validate_and_normalize_url
+from app.utils.validators import InvalidURLError, extract_youtube_video_id, validate_and_normalize_url
 
 logger = logging.getLogger(__name__)
 
@@ -200,6 +200,96 @@ class DownloadManager:
         self._register_cancel_event(download_id)
         self._executor.submit(self._run_job, download_id, info)
         return job, False
+
+    def start_batch_downloads(
+        self,
+        db: Session,
+        tracks: List[dict],
+        file_format: str,
+        bitrate: int,
+    ) -> Tuple[List[Download], int, int]:
+        """Queue multiple tracks immediately using channel metadata; workers fetch streams asynchronously."""
+        queued_jobs: List[Download] = []
+        skipped_duplicates = 0
+        failed_count = 0
+        effective_bitrate = 0 if file_format in ("wav", "flac") else bitrate
+
+        for item in tracks:
+            try:
+                normalized_url = validate_and_normalize_url(item["url"])
+            except InvalidURLError:
+                failed_count += 1
+                continue
+
+            source_id = item.get("source_id") or extract_youtube_video_id(normalized_url)
+            if not source_id:
+                failed_count += 1
+                continue
+
+            track_info = {
+                "source": "youtube",
+                "source_id": str(source_id),
+                "source_url": normalized_url,
+                "title": (item.get("title") or "Untitled Audio").strip(),
+                "artist": (item.get("artist") or "Unknown Artist").strip(),
+                "album": None,
+                "thumbnail": item.get("thumbnail"),
+                "duration": int(item.get("duration") or 0),
+            }
+            track = metadata_service.upsert_track(db, track_info)
+
+            existing = (
+                db.query(Download)
+                .options(joinedload(Download.track))
+                .filter(
+                    Download.track_id == track.id,
+                    Download.file_format == file_format,
+                    Download.bitrate == effective_bitrate,
+                    Download.status.in_(
+                        [
+                            DownloadStatus.PENDING,
+                            DownloadStatus.DOWNLOADING,
+                            DownloadStatus.PROCESSING,
+                            DownloadStatus.COMPLETED,
+                        ]
+                    ),
+                )
+                .order_by(Download.created_at.desc())
+                .first()
+            )
+            if existing:
+                if existing.status != DownloadStatus.COMPLETED:
+                    skipped_duplicates += 1
+                    continue
+                if existing.file_path:
+                    resolved = resolve_storage_path(existing.file_path)
+                    if resolved and resolved.is_file():
+                        skipped_duplicates += 1
+                        continue
+
+            download_id = str(uuid.uuid4())
+            job = Download(
+                id=download_id,
+                track_id=track.id,
+                source_url=normalized_url,
+                file_name=build_download_filename(track.title, track.artist, file_format),
+                file_format=file_format,
+                bitrate=effective_bitrate,
+                status=DownloadStatus.PENDING,
+                progress=0.0,
+                status_message="Queued for download...",
+                embed_metadata=False,
+            )
+            db.add(job)
+            db.commit()
+            db.refresh(job)
+            _ = job.track
+
+            self._register_cancel_event(download_id)
+            self._executor.submit(self._run_job, download_id, None)
+            queued_jobs.append(job)
+
+        return queued_jobs, skipped_duplicates, failed_count
 
     def retry_download(self, db: Session, download_id: str) -> Optional[Download]:
         job = (

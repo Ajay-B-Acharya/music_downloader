@@ -4,7 +4,7 @@ A clean, modular web app for extracting, converting, previewing, and downloading
 
 ## Features
 
-- **Paste Link or Search** — Paste any `youtube.com`, `music.youtube.com`, or `youtu.be` URL (or search directly by song name/artist).
+- **Paste Link, Search, or Entire Channel** — Paste a single YouTube link, search by song name, or paste a channel link / `@handle` to list all songs with both individual **Download** and one-click **Download All** buttons.
 - **Rich Track Preview** — Displays thumbnail, title, artist/channel, duration, and view count before conversion.
 - **Fixed High-Quality Output** — Converts directly to **AAC 256 kbps** (`.aac`) with no extra format clutter.
 - **Google Drive Folder Integration** — Paste a Google Drive folder link directly in the UI, optionally enable auto-save, and upload converted songs with one click via Google Drive API v3.
@@ -69,7 +69,9 @@ Then open **http://127.0.0.1:8000** in your browser.
 | `GET` | `/api/audio/formats` | Fixed output spec (`aac`, `256 kbps`) |
 | `GET` | `/api/audio/metadata?url={url}` | Validate URL and fetch track metadata |
 | `GET` | `/api/audio/search?q={query}&limit=8` | Search YouTube for tracks |
+| `GET` | `/api/audio/channel?q={url_or_handle}&limit=100` | Fetch songs from a YouTube channel link or `@handle` |
 | `POST` | `/api/audio/download` | Start download & conversion job |
+| `POST` | `/api/audio/download/batch` | Queue multiple tracks (e.g. entire channel) immediately |
 | `GET` | `/api/audio/downloads` | List download history |
 | `GET` | `/api/audio/download/{id}/status` | Live job progress & status |
 | `GET` | `/api/audio/download/{id}/file` | Download converted file as attachment |

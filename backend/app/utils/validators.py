@@ -132,3 +132,81 @@ def validate_google_drive_folder_url(raw_url: str) -> tuple[str, str]:
 
     normalized = f"https://drive.google.com/drive/folders/{folder_id}"
     return folder_id, normalized
+
+
+_HANDLE_RE = re.compile(r"^@?[A-Za-z0-9._-]{2,100}$")
+_CHANNEL_TABS = ("/videos", "/shorts", "/streams", "/releases", "/featured", "/playlists", "/podcasts")
+
+
+def validate_and_normalize_channel_input(raw_input: str) -> str:
+    """Accept a YouTube channel URL, @handle, or unique channel name and return its /videos URL."""
+    if not raw_input or not isinstance(raw_input, str):
+        raise InvalidURLError("Please enter a YouTube channel link or @handle.")
+
+    value = raw_input.strip()
+    if not value:
+        raise InvalidURLError("Please enter a YouTube channel link or @handle.")
+
+    # Direct @handle or bare unique channel name (no scheme, no slashes, no spaces)
+    if "://" not in value and "/" not in value and " " not in value:
+        if value.startswith("youtube.com") or value.startswith("www.youtube.com"):
+            value = "https://" + value
+        elif _HANDLE_RE.match(value):
+            handle = value if value.startswith("@") else f"@{value}"
+            return f"https://www.youtube.com/{handle}/videos"
+        else:
+            raise InvalidURLError(
+                "Enter a valid YouTube channel URL or handle (e.g. @channelname)."
+            )
+
+    if not re.match(r"^https?://", value, flags=re.IGNORECASE):
+        if re.match(r"^(www\.|m\.|music\.)?youtube\.com/", value, flags=re.IGNORECASE):
+            value = "https://" + value
+        else:
+            raise InvalidURLError(
+                "Enter a valid YouTube channel URL (youtube.com/@handle) or @handle."
+            )
+
+    parsed = urlparse(value)
+    host = (parsed.hostname or "").lower()
+    if parsed.scheme.lower() not in ("http", "https") or host not in YOUTUBE_HOSTS:
+        raise InvalidURLError(
+            "Please enter a YouTube channel URL (youtube.com/@handle, /channel/..., /c/..., or /user/...)."
+        )
+
+    if host in ("youtu.be", "www.youtu.be"):
+        raise InvalidURLError(
+            "That looks like a single video link. Use the 'Paste Link' tab for individual songs."
+        )
+
+    path = parsed.path.rstrip("/")
+    if not path or path == "/":
+        raise InvalidURLError("Please include a channel name or ID in the YouTube URL.")
+    if path == "/watch" or path.startswith(("/shorts/", "/embed/", "/live/", "/v/")):
+        raise InvalidURLError(
+            "That looks like a single video link. Use the 'Paste Link' tab for individual songs."
+        )
+
+    # Check valid channel path formats
+    is_channel_path = (
+        path.startswith("/@")
+        or path.startswith("/channel/")
+        or path.startswith("/c/")
+        or path.startswith("/user/")
+    )
+    if not is_channel_path:
+        # Handle legacy single-segment custom URL like youtube.com/SomeChannel
+        segments = [s for s in path.split("/") if s]
+        if len(segments) == 1 and _HANDLE_RE.match(segments[0]):
+            return f"https://www.youtube.com/@{segments[0].lstrip('@')}/videos"
+        raise InvalidURLError(
+            "Could not recognize that YouTube channel link. Try https://www.youtube.com/@handle."
+        )
+
+    # Strip trailing tab name and default to /videos for clean song listing
+    for tab in _CHANNEL_TABS:
+        if path.lower().endswith(tab):
+            path = path[: -len(tab)]
+            break
+
+    return f"https://www.youtube.com{path}/videos"

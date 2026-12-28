@@ -7,6 +7,8 @@ from sqlalchemy.orm import Session
 from app.database.connection import get_db
 from app.models.download import DownloadStatus
 from app.schemas.download import (
+    BatchDownloadRequest,
+    BatchDownloadResponse,
     DownloadCreateRequest,
     DownloadListResponse,
     DownloadResponse,
@@ -38,6 +40,25 @@ def create_download(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except MetadataExtractionError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post("/download/batch", response_model=BatchDownloadResponse)
+def create_batch_download(
+    payload: BatchDownloadRequest,
+    db: Session = Depends(get_db),
+) -> BatchDownloadResponse:
+    queued, skipped, failed = download_manager.start_batch_downloads(
+        db=db,
+        tracks=[t.model_dump() for t in payload.tracks],
+        file_format=payload.file_format,
+        bitrate=payload.bitrate,
+    )
+    return BatchDownloadResponse(
+        queued=len(queued),
+        skipped_duplicates=skipped,
+        failed=failed,
+        items=[serialize_download(job) for job in queued],
+    )
 
 
 @router.get("/downloads", response_model=DownloadListResponse)

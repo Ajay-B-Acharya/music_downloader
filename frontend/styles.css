@@ -539,6 +539,117 @@ body.player-open {
   margin-top: 3px;
 }
 
+/* Channel Card */
+.channel-card {
+  margin-top: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  box-shadow: var(--shadow-lg);
+  animation: fadeSlideUp 0.22s ease;
+}
+
+.channel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-elevated);
+}
+
+.channel-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+
+.channel-info img {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #05070b;
+  border: 1px solid var(--border-strong);
+  flex-shrink: 0;
+}
+
+.channel-text {
+  min-width: 0;
+}
+
+.channel-text h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.channel-text p {
+  margin: 3px 0 0;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.btn-download-all svg {
+  width: 17px;
+  height: 17px;
+}
+
+.channel-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.015);
+}
+
+.channel-toolbar input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--border);
+  background: var(--surface-elevated);
+  color: var(--text);
+  border-radius: var(--radius-sm);
+  padding: 7px 11px;
+  font-family: inherit;
+  font-size: 0.84rem;
+  outline: none;
+}
+
+.channel-toolbar input:focus {
+  border-color: var(--accent);
+}
+
+.channel-count-note {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.channel-videos {
+  max-height: 460px;
+  overflow-y: auto;
+}
+
+.btn-secondary.is-queued {
+  border-color: rgba(34, 197, 94, 0.35);
+  background: var(--success-soft);
+  color: #86efac;
+  opacity: 0.9;
+}
+
 /* Preview Card */
 .preview-card {
   background: var(--surface);
@@ -1635,6 +1746,29 @@ input[type="range"]:hover::-webkit-slider-thumb {
     flex-direction: column;
     align-items: flex-start;
     gap: 8px;
+  }
+
+  .channel-header {
+    padding: 12px;
+  }
+
+  .btn-download-all {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .channel-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  .channel-toolbar input {
+    font-size: 1rem;
+  }
+
+  .channel-videos {
+    max-height: 380px;
   }
 
   .search-item {

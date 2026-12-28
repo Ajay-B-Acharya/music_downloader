@@ -32,8 +32,15 @@ export const api = {
     request(`/api/audio/metadata?url=${encodeURIComponent(url)}`),
   search: (query, limit = 8) =>
     request(`/api/audio/search?q=${encodeURIComponent(query)}&limit=${limit}`),
+  getChannel: (input, limit = 100) =>
+    request(`/api/audio/channel?q=${encodeURIComponent(input)}&limit=${limit}`),
   startDownload: (payload) =>
     request("/api/audio/download", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  startBatchDownload: (payload) =>
+    request("/api/audio/download/batch", {
       method: "POST",
       body: JSON.stringify(payload),
     }),

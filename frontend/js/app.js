@@ -11,6 +11,9 @@ const state = {
   filter: "all",
   pollTimer: null,
   drive: null,
+  channel: null,
+  channelFilter: "",
+  queuedChannelIds: new Set(),
 };
 
 // DOM refs
@@ -19,8 +22,23 @@ const els = {
   engineStatusText: document.getElementById("engineStatusText"),
   tabLink: document.getElementById("tabLink"),
   tabSearch: document.getElementById("tabSearch"),
+  tabChannel: document.getElementById("tabChannel"),
   panelLink: document.getElementById("panelLink"),
   panelSearch: document.getElementById("panelSearch"),
+  panelChannel: document.getElementById("panelChannel"),
+  channelForm: document.getElementById("channelForm"),
+  channelInput: document.getElementById("channelInput"),
+  channelPasteBtn: document.getElementById("channelPasteBtn"),
+  channelFetchBtn: document.getElementById("channelFetchBtn"),
+  channelCard: document.getElementById("channelCard"),
+  channelThumb: document.getElementById("channelThumb"),
+  channelName: document.getElementById("channelName"),
+  channelMeta: document.getElementById("channelMeta"),
+  downloadAllBtn: document.getElementById("downloadAllBtn"),
+  downloadAllLabel: document.getElementById("downloadAllLabel"),
+  channelFilterInput: document.getElementById("channelFilterInput"),
+  channelCountNote: document.getElementById("channelCountNote"),
+  channelVideos: document.getElementById("channelVideos"),
   urlForm: document.getElementById("urlForm"),
   urlInput: document.getElementById("urlInput"),
   clearUrlBtn: document.getElementById("clearUrlBtn"),
@@ -115,12 +133,17 @@ function isLikelyYouTubeUrl(value) {
 // Mode switching
 function switchTab(mode) {
   const isLink = mode === "link";
+  const isSearch = mode === "search";
+  const isChannel = mode === "channel";
   els.tabLink.classList.toggle("active", isLink);
   els.tabLink.setAttribute("aria-selected", String(isLink));
-  els.tabSearch.classList.toggle("active", !isLink);
-  els.tabSearch.setAttribute("aria-selected", String(!isLink));
+  els.tabSearch.classList.toggle("active", isSearch);
+  els.tabSearch.setAttribute("aria-selected", String(isSearch));
+  els.tabChannel.classList.toggle("active", isChannel);
+  els.tabChannel.setAttribute("aria-selected", String(isChannel));
   els.panelLink.hidden = !isLink;
-  els.panelSearch.hidden = isLink;
+  els.panelSearch.hidden = !isSearch;
+  els.panelChannel.hidden = !isChannel;
   clearError();
 }
 
@@ -216,6 +239,175 @@ async function runSearch(query) {
     showError(err.message || "Search failed. Please try again.");
   } finally {
     setButtonLoading(els.searchBtn, false);
+  }
+}
+
+// Channel fetch & batch download
+async function fetchChannelSongs(rawInput) {
+  const cleaned = (rawInput || "").trim();
+  if (!cleaned) {
+    showError("Paste a YouTube channel link or @handle.");
+    return;
+  }
+  clearError();
+  setButtonLoading(els.channelFetchBtn, true);
+  try {
+    const channel = await api.getChannel(cleaned, 100);
+    state.channel = channel;
+    state.channelFilter = "";
+    els.channelFilterInput.value = "";
+    state.queuedChannelIds = new Set();
+
+    // Mark songs already in local library as queued/done
+    const existingUrls = new Set(
+      state.downloads
+        .filter((d) => ACTIVE_STATUSES.has(d.status) || d.status === "COMPLETED")
+        .map((d) => d.source_url)
+    );
+    for (const v of channel.videos) {
+      if (existingUrls.has(v.source_url)) {
+        state.queuedChannelIds.add(v.id);
+      }
+    }
+
+    els.channelThumb.src = channel.thumbnail || "";
+    els.channelName.textContent = channel.channel_name;
+    const handlePart = channel.channel_handle ? `${channel.channel_handle} • ` : "";
+    els.channelMeta.textContent = `${handlePart}${channel.video_count} song${channel.video_count === 1 ? "" : "s"}${channel.truncated ? ` (showing first ${channel.limit})` : ""}`;
+    els.downloadAllLabel.textContent = `Download All (${channel.video_count})`;
+    els.channelCard.hidden = false;
+    renderChannelVideos();
+  } catch (err) {
+    showError(err.message || "Could not load channel videos.");
+  } finally {
+    setButtonLoading(els.channelFetchBtn, false);
+  }
+}
+
+function getFilteredChannelVideos() {
+  if (!state.channel) return [];
+  const q = state.channelFilter.trim().toLowerCase();
+  if (!q) return state.channel.videos;
+  return state.channel.videos.filter(
+    (v) => v.title.toLowerCase().includes(q) || v.artist.toLowerCase().includes(q)
+  );
+}
+
+function renderChannelVideos() {
+  if (!state.channel) return;
+  const videos = getFilteredChannelVideos();
+  els.channelCountNote.textContent = state.channelFilter.trim()
+    ? `${videos.length} of ${state.channel.video_count} matching`
+    : `${videos.length} ready as AAC 256 kbps`;
+
+  if (!videos.length) {
+    els.channelVideos.innerHTML = `<div class="search-item"><div class="search-meta"><div class="search-title">No matching songs</div><div class="search-artist">Try clearing your filter.</div></div></div>`;
+    return;
+  }
+
+  els.channelVideos.innerHTML = videos
+    .map((item) => {
+      const queued = state.queuedChannelIds.has(item.id);
+      return `
+        <div class="search-item">
+          <div class="search-thumb">
+            <img src="${escapeHtml(item.thumbnail || "")}" alt="" loading="lazy" />
+            <span>${escapeHtml(item.duration_formatted || "0:00")}</span>
+          </div>
+          <div class="search-meta">
+            <div class="search-title" title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</div>
+            <div class="search-artist">${escapeHtml(item.artist)}${item.view_count ? ` • ${escapeHtml(formatViews(item.view_count))}` : ""}</div>
+          </div>
+          <button
+            type="button"
+            class="btn-secondary btn-compact ${queued ? "is-queued" : ""}"
+            data-channel-dl="${escapeHtml(item.id)}"
+            ${queued ? "disabled" : ""}
+          >
+            ${queued ? "Queued ✓" : "Download"}
+          </button>
+        </div>`;
+    })
+    .join("");
+
+  els.channelVideos.querySelectorAll("[data-channel-dl]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const vid = btn.getAttribute("data-channel-dl");
+      const item = state.channel.videos.find((v) => v.id === vid);
+      if (!item) return;
+      btn.disabled = true;
+      btn.textContent = "Queueing…";
+      try {
+        const res = await api.startBatchDownload({
+          tracks: [
+            {
+              url: item.source_url,
+              source_id: item.id,
+              title: item.title,
+              artist: item.artist,
+              thumbnail: item.thumbnail,
+              duration: item.duration || 0,
+            },
+          ],
+          file_format: OUTPUT_FORMAT,
+          bitrate: OUTPUT_BITRATE,
+        });
+        state.queuedChannelIds.add(vid);
+        btn.classList.add("is-queued");
+        btn.textContent = "Queued ✓";
+        for (const job of res.items || []) upsertDownloadLocal(job);
+        renderDownloads();
+        ensurePolling();
+        showToast(
+          res.skipped_duplicates ? "Already in your library" : "Queued AAC 256 kbps download",
+          res.skipped_duplicates ? "info" : "success"
+        );
+      } catch (err) {
+        btn.disabled = false;
+        btn.textContent = "Download";
+        showToast(err.message || "Could not queue song", "error");
+      }
+    });
+  });
+}
+
+async function downloadAllChannelSongs() {
+  if (!state.channel || !state.channel.videos.length) return;
+  const targets = getFilteredChannelVideos();
+  if (!targets.length) return;
+
+  clearError();
+  setButtonLoading(els.downloadAllBtn, true);
+  try {
+    const res = await api.startBatchDownload({
+      tracks: targets.map((item) => ({
+        url: item.source_url,
+        source_id: item.id,
+        title: item.title,
+        artist: item.artist,
+        thumbnail: item.thumbnail,
+        duration: item.duration || 0,
+      })),
+      file_format: OUTPUT_FORMAT,
+      bitrate: OUTPUT_BITRATE,
+    });
+    for (const item of targets) state.queuedChannelIds.add(item.id);
+    for (const job of res.items || []) upsertDownloadLocal(job);
+    renderChannelVideos();
+    renderDownloads();
+    ensurePolling();
+
+    const parts = [];
+    if (res.queued) parts.push(`${res.queued} queued`);
+    if (res.skipped_duplicates) parts.push(`${res.skipped_duplicates} already in library`);
+    if (res.failed) parts.push(`${res.failed} failed`);
+    showToast(`Channel batch: ${parts.join(", ") || "done"}`, res.queued ? "success" : "info");
+    document.querySelector(".library-section").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  } catch (err) {
+    showError(err.message || "Could not queue channel downloads.");
+  } finally {
+    setButtonLoading(els.downloadAllBtn, false);
+    els.downloadAllLabel.textContent = `Download All (${state.channel.video_count})`;
   }
 }
 
@@ -549,6 +741,41 @@ function renderDownloads() {
 // Event bindings
 els.tabLink.addEventListener("click", () => switchTab("link"));
 els.tabSearch.addEventListener("click", () => switchTab("search"));
+els.tabChannel.addEventListener("click", () => switchTab("channel"));
+
+els.channelForm.addEventListener("submit", (e) => {
+  e.preventDefault();
+  fetchChannelSongs(els.channelInput.value);
+});
+
+els.channelPasteBtn.addEventListener("click", async () => {
+  try {
+    const text = await navigator.clipboard.readText();
+    if (text) {
+      els.channelInput.value = text.trim();
+      fetchChannelSongs(text);
+    }
+  } catch {
+    els.channelInput.focus();
+    showToast("Press Ctrl+V to paste a channel link or @handle", "info");
+  }
+});
+
+els.channelInput.addEventListener("paste", () => {
+  setTimeout(() => {
+    const val = els.channelInput.value.trim();
+    if (/youtube\.com\/(@|channel\/|c\/|user\/)/i.test(val)) {
+      fetchChannelSongs(val);
+    }
+  }, 30);
+});
+
+els.channelFilterInput.addEventListener("input", () => {
+  state.channelFilter = els.channelFilterInput.value;
+  renderChannelVideos();
+});
+
+els.downloadAllBtn.addEventListener("click", downloadAllChannelSongs);
 
 els.urlInput.addEventListener("input", () => {
   els.clearUrlBtn.hidden = !els.urlInput.value;

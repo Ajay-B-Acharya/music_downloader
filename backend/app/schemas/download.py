@@ -73,3 +73,44 @@ class DownloadListResponse(BaseModel):
 class MessageResponse(BaseModel):
     message: str
     id: Optional[str] = None
+
+
+class BatchDownloadTrackItem(BaseModel):
+    url: str = Field(..., min_length=8, max_length=2048)
+    source_id: Optional[str] = None
+    title: Optional[str] = None
+    artist: Optional[str] = None
+    thumbnail: Optional[str] = None
+    duration: int = 0
+
+
+class BatchDownloadRequest(BaseModel):
+    tracks: List[BatchDownloadTrackItem] = Field(..., min_length=1, max_length=200)
+    file_format: str = Field(default=settings.DEFAULT_FORMAT)
+    bitrate: int = Field(default=settings.DEFAULT_BITRATE)
+
+    @field_validator("file_format")
+    @classmethod
+    def validate_format(cls, value: str) -> str:
+        normalized = value.strip().lower().lstrip(".")
+        if normalized not in settings.SUPPORTED_FORMATS:
+            raise ValueError(
+                f"Unsupported format '{value}'. Choose from: {', '.join(settings.SUPPORTED_FORMATS)}"
+            )
+        return normalized
+
+    @field_validator("bitrate")
+    @classmethod
+    def validate_bitrate(cls, value: int) -> int:
+        if value not in settings.SUPPORTED_BITRATES:
+            raise ValueError(
+                f"Unsupported bitrate {value}. Choose from: {', '.join(map(str, settings.SUPPORTED_BITRATES))}"
+            )
+        return value
+
+
+class BatchDownloadResponse(BaseModel):
+    queued: int
+    skipped_duplicates: int
+    failed: int
+    items: List[DownloadResponse]

@@ -5,7 +5,13 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.database.connection import get_db
 from app.models.download import DownloadStatus
-from app.schemas.audio import AudioTrackMetadata, FormatsResponse, SearchResponse
+from app.schemas.audio import (
+    AudioTrackMetadata,
+    ChannelResponse,
+    FormatsResponse,
+    SearchResponse,
+)
+from app.services.channel_service import ChannelExtractionError, channel_service
 from app.services.conversion_service import FORMAT_CATALOG
 from app.services.download_service import download_manager
 from app.services.metadata_service import MetadataExtractionError, metadata_service
@@ -49,6 +55,19 @@ def search_audio(
         return SearchResponse(query=q.strip(), results=results)
     except RuntimeError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@router.get("/channel", response_model=ChannelResponse)
+def get_channel_songs(
+    q: str = Query(..., min_length=2, max_length=512, description="YouTube channel URL, @handle, or unique name"),
+    limit: int = Query(default=100, ge=1, le=300),
+) -> ChannelResponse:
+    try:
+        return channel_service.fetch_channel(q, limit=limit)
+    except InvalidURLError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except ChannelExtractionError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @router.get("/stream/{download_id}")

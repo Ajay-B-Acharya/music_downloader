@@ -50,6 +50,13 @@
           </svg>
           Search
         </button>
+        <button class="mode-tab" role="tab" aria-selected="false" data-tab="channel" id="tabChannel">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="4" width="20" height="16" rx="3" />
+            <path d="M10 9.5 15 12l-5 2.5v-5Z" fill="currentColor" stroke="none" />
+          </svg>
+          Channel
+        </button>
       </nav>
 
       <div class="engine-pill" id="engineStatus" title="Backend & FFmpeg status">
@@ -116,6 +123,63 @@
             </button>
           </form>
           <div class="search-results" id="searchResults" hidden></div>
+        </div>
+
+        <!-- Channel Panel -->
+        <div class="panel" id="panelChannel" role="tabpanel" hidden>
+          <form class="input-bar" id="channelForm" novalidate>
+            <div class="input-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="4" width="20" height="16" rx="3" />
+                <path d="M10 9.5 15 12l-5 2.5v-5Z" fill="currentColor" stroke="none" />
+              </svg>
+            </div>
+            <input
+              type="text"
+              id="channelInput"
+              placeholder="Paste channel link or @handle (e.g. @LofiGirl or youtube.com/@NCS)"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <button type="button" class="btn-secondary btn-compact" id="channelPasteBtn">Paste</button>
+            <button type="submit" class="btn-primary" id="channelFetchBtn">
+              <span class="btn-label">Fetch Songs</span>
+              <span class="spinner" hidden></span>
+            </button>
+          </form>
+
+          <div class="channel-card" id="channelCard" hidden>
+            <div class="channel-header">
+              <div class="channel-info">
+                <img id="channelThumb" src="" alt="" />
+                <div class="channel-text">
+                  <h3 id="channelName">Channel Name</h3>
+                  <p id="channelMeta">0 songs</p>
+                </div>
+              </div>
+              <button type="button" class="btn-primary btn-download-all" id="downloadAllBtn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="7 10 12 15 17 10" />
+                  <line x1="12" y1="15" x2="12" y2="3" />
+                </svg>
+                <span class="btn-label" id="downloadAllLabel">Download All</span>
+                <span class="spinner" hidden></span>
+              </button>
+            </div>
+
+            <div class="channel-toolbar">
+              <input
+                type="search"
+                id="channelFilterInput"
+                placeholder="Filter songs in this channel…"
+                autocomplete="off"
+              />
+              <span class="channel-count-note" id="channelCountNote"></span>
+            </div>
+
+            <div class="channel-videos" id="channelVideos"></div>
+          </div>
         </div>
 
         <!-- Error / Alert Banner -->
