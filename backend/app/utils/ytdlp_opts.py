@@ -8,12 +8,40 @@ from app.config import BASE_DIR, settings
 logger = logging.getLogger(__name__)
 
 _GENERATED_COOKIES_PATH = BASE_DIR / "data" / "ytdlp_cookies.txt"
-_DEFAULT_COOKIES_PATH = BASE_DIR / "data" / "cookies.txt"
+_DEFAULT_COOKIES_PATHS = [
+    BASE_DIR / "data" / "cookies.txt",
+    BASE_DIR / "cookies.txt",
+    BASE_DIR / "YTDLP_COOKIES_CONTENT",
+    Path("/etc/secrets/cookies.txt"),
+    Path("/etc/secrets/YTDLP_COOKIES_CONTENT"),
+]
 _written_content_hash: Optional[int] = None
 
 
+def _copy_to_writable(source: Path) -> Optional[str]:
+    """Copy a (potentially read-only /etc/secrets) cookies file to writable storage for yt-dlp."""
+    global _written_content_hash
+    try:
+        content = source.read_text(encoding="utf-8")
+        if not content.strip():
+            return None
+        content_hash = hash(content)
+        if _written_content_hash != content_hash or not _GENERATED_COOKIES_PATH.is_file():
+            _GENERATED_COOKIES_PATH.parent.mkdir(parents=True, exist_ok=True)
+            _GENERATED_COOKIES_PATH.write_text(content, encoding="utf-8")
+            try:
+                os.chmod(_GENERATED_COOKIES_PATH, 0o600)
+            except OSError:
+                pass
+            _written_content_hash = content_hash
+        return str(_GENERATED_COOKIES_PATH)
+    except OSError as exc:
+        logger.warning("Could not read cookies file %s: %s", source, exc)
+        return None
+
+
 def resolve_cookies_file() -> Optional[str]:
-    """Return path to a user-provided Netscape cookies.txt file if configured."""
+    """Return path to a writable Netscape cookies.txt file from env vars or Render Secret Files."""
     global _written_content_hash
 
     if settings.YTDLP_COOKIES_CONTENT.strip():
@@ -39,10 +67,11 @@ def resolve_cookies_file() -> Optional[str]:
     if settings.YTDLP_COOKIES_FILE:
         candidate = Path(settings.YTDLP_COOKIES_FILE)
         if candidate.is_file():
-            return str(candidate)
+            return _copy_to_writable(candidate)
 
-    if _DEFAULT_COOKIES_PATH.is_file():
-        return str(_DEFAULT_COOKIES_PATH)
+    for candidate in _DEFAULT_COOKIES_PATHS:
+        if candidate.is_file():
+            return _copy_to_writable(candidate)
 
     return None
 

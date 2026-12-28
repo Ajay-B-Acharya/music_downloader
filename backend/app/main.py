@@ -17,6 +17,7 @@ from app.database.connection import init_db
 from app.services.download_service import download_manager
 from app.utils.ffmpeg import ffmpeg_available, get_ffmpeg_path
 from app.utils.file_manager import cleanup_temp_files
+from app.utils.ytdlp_opts import resolve_cookies_file
 
 logging.basicConfig(
     level=logging.DEBUG if settings.DEBUG else logging.INFO,
@@ -36,6 +37,10 @@ async def lifespan(_app: FastAPI):
     logger.info(
         "FFmpeg status: %s",
         get_ffmpeg_path() if ffmpeg_available() else "NOT FOUND",
+    )
+    logger.info(
+        "yt-dlp cookies loaded: %s",
+        bool(resolve_cookies_file()),
     )
     yield
     download_manager.shutdown()

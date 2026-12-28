@@ -85,20 +85,20 @@ class GoogleDriveService:
             except Exception as exc:
                 logger.warning("Invalid GOOGLE_SERVICE_ACCOUNT_JSON: %s", exc)
                 return None
-        path = None
+        candidates = []
         if settings.GOOGLE_SERVICE_ACCOUNT_FILE:
-            candidate = Path(settings.GOOGLE_SERVICE_ACCOUNT_FILE)
+            candidates.append(Path(settings.GOOGLE_SERVICE_ACCOUNT_FILE))
+        candidates.extend([
+            BASE_DIR / "data" / "service_account.json",
+            BASE_DIR / "service_account.json",
+            Path("/etc/secrets/service_account.json"),
+        ])
+        for candidate in candidates:
             if candidate.is_file():
-                path = candidate
-        if path is None:
-            default = BASE_DIR / "data" / "service_account.json"
-            if default.is_file():
-                path = default
-        if path:
-            try:
-                return json.loads(path.read_text(encoding="utf-8"))
-            except Exception as exc:
-                logger.warning("Failed reading service account file %s: %s", path, exc)
+                try:
+                    return json.loads(candidate.read_text(encoding="utf-8"))
+                except Exception as exc:
+                    logger.warning("Failed reading service account file %s: %s", candidate, exc)
         return None
 
     @staticmethod
@@ -109,20 +109,20 @@ class GoogleDriveService:
             except Exception as exc:
                 logger.warning("Invalid GOOGLE_OAUTH_CREDENTIALS_JSON: %s", exc)
                 return None
-        path = None
+        candidates = []
         if settings.GOOGLE_OAUTH_CREDENTIALS_FILE:
-            candidate = Path(settings.GOOGLE_OAUTH_CREDENTIALS_FILE)
+            candidates.append(Path(settings.GOOGLE_OAUTH_CREDENTIALS_FILE))
+        candidates.extend([
+            BASE_DIR / "data" / "client_secret.json",
+            BASE_DIR / "client_secret.json",
+            Path("/etc/secrets/client_secret.json"),
+        ])
+        for candidate in candidates:
             if candidate.is_file():
-                path = candidate
-        if path is None:
-            default = BASE_DIR / "data" / "client_secret.json"
-            if default.is_file():
-                path = default
-        if path:
-            try:
-                return json.loads(path.read_text(encoding="utf-8"))
-            except Exception as exc:
-                logger.warning("Failed reading OAuth client file %s: %s", path, exc)
+                try:
+                    return json.loads(candidate.read_text(encoding="utf-8"))
+                except Exception as exc:
+                    logger.warning("Failed reading OAuth client file %s: %s", candidate, exc)
         return None
 
     def _detect_auth_mode(self) -> Tuple[str, Optional[str]]:
