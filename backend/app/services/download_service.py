@@ -1,3 +1,4 @@
+import json
 import logging
 import re
 import threading
@@ -42,6 +43,57 @@ def _strip_ansi(text: Optional[str]) -> Optional[str]:
     if not text:
         return None
     return _ANSI_ESCAPE.sub("", str(text)).strip() or None
+
+
+def _write_metadata_sidecar(
+    download_id: str,
+    info: dict,
+    audio_format: str,
+    bitrate: int,
+    sample_rate: Optional[int],
+    file_size: int,
+) -> Optional[Path]:
+    """Save one lightweight, minified JSON metadata+hashtags file per song in STORAGE_DIR."""
+    payload: dict = {
+        "id": info.get("source_id"),
+        "url": info.get("source_url"),
+        "title": info.get("title"),
+        "artist": info.get("artist"),
+        "channel": info.get("channel"),
+        "album": info.get("album"),
+        "duration": info.get("duration"),
+        "upload_date": info.get("upload_date"),
+        "view_count": info.get("view_count"),
+        "like_count": info.get("like_count"),
+        "thumbnail": info.get("thumbnail"),
+        "categories": info.get("categories") or None,
+        "tags": info.get("tags") or None,
+        "hashtags": info.get("hashtags") or None,
+        "description": info.get("full_description") or info.get("description"),
+        "audio": {
+            "format": audio_format,
+            "bitrate": bitrate,
+            "sample_rate": sample_rate,
+            "size": file_size,
+        },
+    }
+    # Strip empty/null keys to keep the JSON file as small as possible
+    compact = {k: v for k, v in payload.items() if v is not None and v != ""}
+    compact["audio"] = {k: v for k, v in compact["audio"].items() if v is not None}
+
+    target = settings.STORAGE_DIR / f"{download_id}.json"
+    tmp_target = settings.STORAGE_DIR / f"{download_id}.json.tmp"
+    try:
+        tmp_target.write_text(
+            json.dumps(compact, ensure_ascii=False, separators=(",", ":")),
+            encoding="utf-8",
+        )
+        tmp_target.replace(target)
+        return target
+    except OSError as exc:
+        safe_delete_file(tmp_target)
+        logger.warning("Failed writing metadata JSON for %s: %s", download_id, exc)
+        return None
 
 
 def serialize_download(record: Download) -> DownloadResponse:
@@ -374,6 +426,7 @@ class DownloadManager:
 
         if job.file_path:
             safe_delete_file(resolve_storage_path(job.file_path))
+        safe_delete_file(resolve_storage_path(f"{download_id}.json"))
 
         db.delete(job)
         db.commit()
@@ -562,6 +615,14 @@ class DownloadManager:
                 raise _DownloadCancelled()
 
             file_size = output_file.stat().st_size
+            _write_metadata_sidecar(
+                download_id=download_id,
+                info=cached_info,
+                audio_format=target_format,
+                bitrate=bitrate,
+                sample_rate=sample_rate,
+                file_size=file_size,
+            )
             self._update_job(
                 download_id,
                 status=DownloadStatus.COMPLETED,

@@ -1,8 +1,9 @@
 import logging
+import re
 import threading
 import time
 import uuid
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import yt_dlp
 from sqlalchemy.orm import Session
@@ -19,6 +20,24 @@ logger = logging.getLogger(__name__)
 
 class MetadataExtractionError(RuntimeError):
     """Raised when track metadata cannot be retrieved."""
+
+
+_HASHTAG_RE = re.compile(r"(?:^|\s)(#[A-Za-z0-9_\u00C0-\u024F]+)")
+
+
+def extract_hashtags(*texts: Optional[str]) -> List[str]:
+    """Extract unique #hashtags from title/description while preserving order."""
+    seen: set[str] = set()
+    tags: List[str] = []
+    for text in texts:
+        if not text:
+            continue
+        for match in _HASHTAG_RE.findall(str(text)):
+            key = match.lower()
+            if key not in seen:
+                seen.add(key)
+                tags.append(match)
+    return tags
 
 
 class MetadataService:
@@ -138,9 +157,19 @@ class MetadataService:
                 f"Audio duration exceeds the {max_hours:.0f}-hour maximum limit."
             )
 
-        description = (info.get("description") or "").strip()
-        if len(description) > 300:
-            description = description[:297].rstrip() + "..."
+        raw_description = (info.get("description") or "").strip()
+        short_description = raw_description
+        if len(short_description) > 300:
+            short_description = short_description[:297].rstrip() + "..."
+
+        # Lightweight metadata sidecar keeps a compact description + all hashtags & tags
+        sidecar_description = raw_description
+        if len(sidecar_description) > 1000:
+            sidecar_description = sidecar_description[:997].rstrip() + "..."
+
+        hashtags = extract_hashtags(title, raw_description)
+        raw_tags = [str(t).strip() for t in (info.get("tags") or []) if str(t).strip()]
+        categories = [str(c).strip() for c in (info.get("categories") or []) if str(c).strip()]
 
         normalized = {
             "source_id": source_id,
@@ -148,14 +177,20 @@ class MetadataService:
             "source_url": f"https://www.youtube.com/watch?v={source_id}",
             "title": title,
             "artist": artist,
+            "channel": (info.get("channel") or info.get("uploader") or artist).strip(),
             "album": info.get("album"),
             "thumbnail": self._best_thumbnail(info),
             "duration": duration,
             "duration_formatted": format_duration(duration),
             "view_count": info.get("view_count"),
+            "like_count": info.get("like_count"),
             "upload_date": info.get("upload_date"),
             "is_live": is_live,
-            "description": description or None,
+            "description": short_description or None,
+            "full_description": sidecar_description or None,
+            "categories": categories,
+            "tags": raw_tags,
+            "hashtags": hashtags,
             "available_formats": list(settings.SUPPORTED_FORMATS),
         }
 
